@@ -784,16 +784,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         children: [
           BouncyTap(
             onTap: _openBoards,
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: PinterestTheme.getSurfaceCard(context),
-                shape: BoxShape.circle,
-                border: Border.all(color: PinterestTheme.getHairlineSoft(context)),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                'assets/logo.png',
+                width: 38,
+                height: 38,
+                fit: BoxFit.cover,
               ),
-              padding: const EdgeInsets.all(6),
-              child: Image.asset('assets/logo.png', fit: BoxFit.contain),
             ),
           ),
           const SizedBox(width: 10),
@@ -801,22 +799,27 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                RichText(
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  text: TextSpan(
-                    style: GoogleFonts.inter(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                    ),
-                    children: [
-                      TextSpan(text: 'Canvas', style: TextStyle(color: inkColor)),
-                      const TextSpan(
-                        text: 'Link',
-                        style: TextStyle(color: PinterestTheme.primary),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: RichText(
+                    maxLines: 1,
+                    text: TextSpan(
+                      style: GoogleFonts.inter(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
                       ),
-                    ],
+                      children: [
+                        TextSpan(
+                            text: 'Pinterest ',
+                            style: TextStyle(color: inkColor)),
+                        const TextSpan(
+                          text: 'Auto Wallpaper',
+                          style: TextStyle(color: PinterestTheme.primary),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 GestureDetector(

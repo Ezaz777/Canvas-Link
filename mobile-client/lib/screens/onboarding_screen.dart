@@ -455,150 +455,159 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           colors: [Color(0xFF28131A), Color(0xFF0B0C10)],
         ),
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Side-animated floating carousel + side pills
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 88,
-            left: 0,
-            right: 0,
-            child: AnimatedBuilder(
-              animation: _sideFloatController,
-              builder: (context, _) {
-                final t = _sideFloatController.value;
-                final slideX = math.sin(t * math.pi) * 14.0 - 7.0;
-                final pillSlideLeft = -12.0 + (t * 16.0);
-                final pillSlideRight = 12.0 - (t * 16.0);
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 60, 24, 94),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Side-animated floating carousel + side pills filling upper area naturally
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(
+                      width: MediaQuery.of(context).size.width - 48,
+                      child: AnimatedBuilder(
+                        animation: _sideFloatController,
+                        builder: (context, _) {
+                          final t = _sideFloatController.value;
+                          final slideX = math.sin(t * math.pi) * 14.0 - 7.0;
+                          final pillSlideLeft = -10.0 + (t * 14.0);
+                          final pillSlideRight = 10.0 - (t * 14.0);
 
-                return Column(
-                  children: [
-                    // Side-gliding peek cards mockup
-                    SizedBox(
-                      height: 250,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Transform.translate(
-                            offset: Offset(-138 + slideX * 0.6, 12),
-                            child: Transform.scale(
-                              scale: 0.84,
-                              child: _miniShowcaseCard(_wallpapers[1]),
-                            ),
-                          ),
-                          Transform.translate(
-                            offset: Offset(138 + slideX * 0.6, 12),
-                            child: Transform.scale(
-                              scale: 0.84,
-                              child: _miniShowcaseCard(_wallpapers[2]),
-                            ),
-                          ),
-                          Transform.translate(
-                            offset: Offset(slideX, 0),
-                            child: Container(
-                              width: 175,
-                              height: 245,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(24),
-                                border: Border.all(
-                                  color: PinterestTheme.primary,
-                                  width: 2,
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                height: 280,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Transform.translate(
+                                      offset: Offset(-136 + slideX * 0.6, 14),
+                                      child: Transform.scale(
+                                        scale: 0.85,
+                                        child: _miniShowcaseCard(_wallpapers[1]),
+                                      ),
+                                    ),
+                                    Transform.translate(
+                                      offset: Offset(136 + slideX * 0.6, 14),
+                                      child: Transform.scale(
+                                        scale: 0.85,
+                                        child: _miniShowcaseCard(_wallpapers[2]),
+                                      ),
+                                    ),
+                                    Transform.translate(
+                                      offset: Offset(slideX, 0),
+                                      child: Container(
+                                        width: 190,
+                                        height: 268,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(26),
+                                          border: Border.all(
+                                            color: PinterestTheme.primary,
+                                            width: 2,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: PinterestTheme.primary
+                                                  .withOpacity(0.35),
+                                              blurRadius: 28,
+                                              offset: const Offset(0, 12),
+                                            ),
+                                          ],
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(24),
+                                          child: Image.asset(
+                                            _wallpapers[0],
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    // Floating side badge (left)
+                                    Positioned(
+                                      left: 4 + pillSlideLeft,
+                                      top: 26,
+                                      child: _floatingGlassBadge(
+                                        Icons.swipe_rounded,
+                                        'Peek Carousel',
+                                        PinterestTheme.primary,
+                                      ),
+                                    ),
+                                    // Floating side badge (right)
+                                    Positioned(
+                                      right: 4 + pillSlideRight,
+                                      bottom: 34,
+                                      child: _floatingGlassBadge(
+                                        Icons.vibration_rounded,
+                                        'Pop Haptics',
+                                        const Color(0xFF10B981),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: PinterestTheme.primary.withOpacity(0.35),
-                                    blurRadius: 28,
-                                    offset: const Offset(0, 12),
-                                  ),
-                                ],
                               ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(22),
-                                child: Image.asset(_wallpapers[0], fit: BoxFit.cover),
+                              const SizedBox(height: 18),
+                              // Animated mini Floating Pill Nav Bar
+                              Container(
+                                margin: const EdgeInsets.symmetric(horizontal: 6),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.08),
+                                  borderRadius: BorderRadius.circular(99),
+                                  border: Border.all(
+                                      color: Colors.white.withOpacity(0.14)),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceAround,
+                                  children: [
+                                    _miniNavPill(Icons.explore_rounded, 'Explore',
+                                        t < 0.33),
+                                    _miniNavPill(Icons.grid_view_rounded,
+                                        'Gallery', t >= 0.33 && t < 0.66),
+                                    _miniNavPill(Icons.layers_rounded, 'Boards',
+                                        t >= 0.66),
+                                    _miniNavPill(
+                                        Icons.tune_rounded, 'Settings', false),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ),
-                          // Floating side badge (left)
-                          Positioned(
-                            left: 20 + pillSlideLeft,
-                            top: 26,
-                            child: _floatingGlassBadge(
-                              Icons.swipe_rounded,
-                              'Peek Carousel',
-                              PinterestTheme.primary,
-                            ),
-                          ),
-                          // Floating side badge (right)
-                          Positioned(
-                            right: 18 + pillSlideRight,
-                            bottom: 34,
-                            child: _floatingGlassBadge(
-                              Icons.vibration_rounded,
-                              'Pop Haptics',
-                              const Color(0xFF10B981),
-                            ),
-                          ),
-                        ],
+                            ],
+                          );
+                        },
                       ),
                     ),
-                    const SizedBox(height: 22),
-                    // Animated mini Floating Pill Nav Bar
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 28),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(color: Colors.white.withOpacity(0.14)),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _miniNavPill(Icons.explore_rounded, 'Explore', t < 0.33),
-                          _miniNavPill(Icons.grid_view_rounded, 'Gallery',
-                              t >= 0.33 && t < 0.66),
-                          _miniNavPill(Icons.layers_rounded, 'Boards', t >= 0.66),
-                          _miniNavPill(Icons.tune_rounded, 'Settings', false),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-
-          // Copy
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: MediaQuery.of(context).padding.bottom + 98,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Peek, swipe,\nand navigate fast.',
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                    height: 1.1,
-                    letterSpacing: -0.9,
                   ),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  'Browse your active wallpaper in a side-peeking carousel, filter unseen pins, and jump to Gallery, Boards, or Settings from the floating pill bar.',
-                  style: GoogleFonts.inter(
-                    color: Colors.white70,
-                    fontSize: 13.5,
-                    height: 1.45,
-                  ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Peek, swipe,\nand navigate fast.',
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  height: 1.08,
+                  letterSpacing: -0.9,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Browse your active wallpaper in a side-peeking carousel, filter unseen pins, and jump to Gallery, Boards, or Settings from the floating pill bar.',
+                style: GoogleFonts.inter(
+                  color: Colors.white70,
+                  fontSize: 13.5,
+                  height: 1.42,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -615,123 +624,126 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           colors: [Color(0xFF132238), Color(0xFF090B10)],
         ),
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 86,
-            left: 0,
-            right: 0,
-            child: AnimatedBuilder(
-              animation: _sideFloatController,
-              builder: (context, _) {
-                final t = _sideFloatController.value;
-                final fanOffset = math.sin(t * math.pi) * 10.0;
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 60, 24, 94),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(
+                      width: MediaQuery.of(context).size.width - 48,
+                      child: AnimatedBuilder(
+                        animation: _sideFloatController,
+                        builder: (context, _) {
+                          final t = _sideFloatController.value;
+                          final fanOffset = math.sin(t * math.pi) * 10.0;
 
-                return Column(
-                  children: [
-                    SizedBox(
-                      height: 265,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Transform.translate(
-                            offset: Offset(-82 - fanOffset, 16),
-                            child: Transform.rotate(
-                              angle: -0.14,
-                              child: _starterDeckCard(
-                                'AMOLED Void',
-                                'AMOLED',
-                                _wallpapers[2],
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                height: 280,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Transform.translate(
+                                      offset: Offset(-86 - fanOffset, 16),
+                                      child: Transform.rotate(
+                                        angle: -0.14,
+                                        child: _starterDeckCard(
+                                          'AMOLED Void',
+                                          'AMOLED',
+                                          _wallpapers[2],
+                                        ),
+                                      ),
+                                    ),
+                                    Transform.translate(
+                                      offset: Offset(86 + fanOffset, 16),
+                                      child: Transform.rotate(
+                                        angle: 0.14,
+                                        child: _starterDeckCard(
+                                          'Alpine 4K',
+                                          'Nature',
+                                          _wallpapers[1],
+                                        ),
+                                      ),
+                                    ),
+                                    Transform.translate(
+                                      offset: Offset(0, -fanOffset * 0.6),
+                                      child: _starterDeckCard(
+                                        'Neon Streets',
+                                        'Curated',
+                                        _wallpapers[4],
+                                        highlight: true,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ),
-                          Transform.translate(
-                            offset: Offset(82 + fanOffset, 16),
-                            child: Transform.rotate(
-                              angle: 0.14,
-                              child: _starterDeckCard(
-                                'Alpine 4K',
-                                'Nature',
-                                _wallpapers[1],
+                              const SizedBox(height: 18),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 9),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.08),
+                                  borderRadius: BorderRadius.circular(99),
+                                  border: Border.all(
+                                      color: Colors.white.withOpacity(0.14)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.autorenew_rounded,
+                                        color: Color(0xFF38BDF8), size: 17),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      t < 0.5
+                                          ? 'Auto-Rotate: Every 6 Hours'
+                                          : 'Daily Sync: 8:00 AM',
+                                      style: GoogleFonts.inter(
+                                        color: Colors.white,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ),
-                          Transform.translate(
-                            offset: Offset(0, -fanOffset * 0.6),
-                            child: _starterDeckCard(
-                              'Neon Streets',
-                              'Curated',
-                              _wallpapers[4],
-                              highlight: true,
-                            ),
-                          ),
-                        ],
+                            ],
+                          );
+                        },
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(color: Colors.white.withOpacity(0.14)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.autorenew_rounded,
-                              color: Color(0xFF38BDF8), size: 17),
-                          const SizedBox(width: 8),
-                          Text(
-                            t < 0.5
-                                ? 'Auto-Rotate: Every 6 Hours'
-                                : 'Daily Sync: 8:00 AM',
-                            style: GoogleFonts.inter(
-                              color: Colors.white,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: MediaQuery.of(context).padding.bottom + 98,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'No boards yet?\nStart in one tap.',
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                    height: 1.1,
-                    letterSpacing: -0.9,
                   ),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  'Brand-new Pinterest account? Pick any preselected Starter Board from our database and enjoy automatic wallpaper rotation right away.',
-                  style: GoogleFonts.inter(
-                    color: Colors.white70,
-                    fontSize: 13.5,
-                    height: 1.45,
-                  ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'No boards yet?\nStart in one tap.',
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  height: 1.08,
+                  letterSpacing: -0.9,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Brand-new Pinterest account? Pick any preselected Starter Board from our database and enjoy automatic wallpaper rotation right away.',
+                style: GoogleFonts.inter(
+                  color: Colors.white70,
+                  fontSize: 13.5,
+                  height: 1.42,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -799,10 +811,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             ),
                             children: [
                               TextSpan(
-                                  text: 'Canvas',
+                                  text: 'Auto ',
                                   style: TextStyle(color: inkColor)),
                               const TextSpan(
-                                text: 'Link',
+                                text: 'Wallpaper',
                                 style: TextStyle(color: PinterestTheme.primary),
                               ),
                             ],
