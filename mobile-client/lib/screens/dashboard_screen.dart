@@ -6,6 +6,7 @@ import '../services/auth_service.dart';
 import '../utils/haptics.dart';
 import '../utils/pinterest_theme.dart';
 import '../widgets/ad_banner_widget.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/premium_motion.dart';
 import 'login_screen.dart';
 
@@ -101,51 +102,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       final deviceName = deviceType == 'mobile' ? 'Mobile' : 'PC';
       final isDeactivated = boardId == null;
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              Icon(
-                isDeactivated
-                    ? Icons.remove_circle_outline_rounded
-                    : Icons.check_circle_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  isDeactivated
-                      ? 'Board removed from $deviceName.'
-                      : 'Board activated for $deviceName!',
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: isDeactivated
-              ? PinterestTheme.charcoal
-              : PinterestTheme.successBright,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(PinterestTheme.radiusMd)),
-        ),
+      AppToast.show(
+        context,
+        message: isDeactivated
+            ? 'Board removed from $deviceName.'
+            : 'Board activated for $deviceName!',
+        type: isDeactivated ? AppToastType.info : AppToastType.success,
+        icon: isDeactivated
+            ? Icons.remove_circle_outline_rounded
+            : Icons.layers_rounded,
+        triggerHaptic: false,
       );
     } catch (e) {
       if (mounted) {
-        HapticEngine.warning();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update board: $e',
-                style: const TextStyle(color: Colors.white)),
-            backgroundColor: PinterestTheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
+        AppToast.show(
+          context,
+          message: 'Failed to update board: $e',
+          type: AppToastType.error,
         );
       }
     }

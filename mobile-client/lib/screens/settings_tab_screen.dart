@@ -7,6 +7,7 @@ import '../utils/haptics.dart';
 import '../utils/pinterest_theme.dart';
 import '../utils/settings.dart';
 import '../widgets/ad_banner_widget.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/premium_motion.dart';
 import '../workers/wallpaper_worker.dart';
 import 'login_screen.dart';
@@ -72,13 +73,12 @@ class _SettingsTabScreenState extends State<SettingsTabScreen> {
     if (!mounted) return;
     setState(() => _syncFrequency = freq);
     widget.onSettingsChanged?.call();
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Rotation set to ${Settings.getFrequencyDisplayString(freq, dailyTime: _dailySyncTime)}'),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
+    AppToast.show(
+      context,
+      message:
+          'Rotation: ${Settings.getFrequencyDisplayString(freq, dailyTime: _dailySyncTime)}',
+      icon: Icons.autorenew_rounded,
+      triggerHaptic: false,
     );
   }
 
@@ -138,22 +138,19 @@ class _SettingsTabScreenState extends State<SettingsTabScreen> {
         if (!mounted) return;
         HapticEngine.successBurst();
         setState(() => _adFreeUntil = until);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('24-Hour Ad-Free Pass activated! Enjoy.'),
-            backgroundColor: PinterestTheme.successBright,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
+        AppToast.show(
+          context,
+          message: '24-Hour Ad-Free Pass activated! Enjoy.',
+          icon: Icons.card_giftcard_rounded,
+          triggerHaptic: false,
         );
       },
       onNotReady: () {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ad is still loading—please try again in a few seconds.'),
-            behavior: SnackBarBehavior.floating,
-          ),
+        AppToast.show(
+          context,
+          message: 'Ad is still loading—please try again in a few seconds.',
+          type: AppToastType.info,
         );
       },
     );

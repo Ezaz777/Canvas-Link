@@ -9,6 +9,7 @@ import '../utils/haptics.dart';
 import '../utils/pinterest_theme.dart';
 import '../utils/settings.dart';
 import '../widgets/ad_banner_widget.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/pin_grid_card.dart';
 import '../widgets/premium_motion.dart';
 import '../widgets/wallpaper_preview_dialog.dart';
@@ -522,15 +523,11 @@ class _BoardScreenState extends State<BoardScreen> {
         HapticEngine.successBurst();
         widget.onWallpaperApplied?.call();
 
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Wallpaper updated on $targetLabel!'),
-            backgroundColor: PinterestTheme.successBright,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(PinterestTheme.radiusMd)),
-          ),
+        AppToast.show(
+          context,
+          message: 'Wallpaper updated on $targetLabel!',
+          icon: Icons.wallpaper_rounded,
+          triggerHaptic: false,
         );
 
         Future.delayed(const Duration(milliseconds: 600), () {
@@ -539,13 +536,10 @@ class _BoardScreenState extends State<BoardScreen> {
       }
     } catch (e) {
       if (mounted) {
-        HapticEngine.warning();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: PinterestTheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
+        AppToast.show(
+          context,
+          message: 'Error: $e',
+          type: AppToastType.error,
         );
       }
     }
@@ -599,21 +593,19 @@ class _BoardScreenState extends State<BoardScreen> {
         _pins.removeWhere((p) => p['id'] == pinId);
       });
       widget.onWallpaperApplied?.call();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pin deleted from board.'),
-          behavior: SnackBarBehavior.floating,
-        ),
+      AppToast.show(
+        context,
+        message: 'Pin deleted from board.',
+        type: AppToastType.info,
+        icon: Icons.delete_outline_rounded,
+        triggerHaptic: false,
       );
     } catch (e) {
       if (mounted) {
-        HapticEngine.warning();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to delete pin: $e'),
-            backgroundColor: PinterestTheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
+        AppToast.show(
+          context,
+          message: 'Failed to delete pin: $e',
+          type: AppToastType.error,
         );
       }
     }

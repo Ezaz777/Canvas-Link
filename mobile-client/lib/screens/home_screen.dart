@@ -11,6 +11,7 @@ import '../utils/image_utils.dart';
 import '../utils/pinterest_theme.dart';
 import '../utils/settings.dart';
 import '../widgets/ad_banner_widget.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/peek_wallpaper_carousel.dart';
 import '../widgets/pin_grid_card.dart';
 import '../widgets/premium_motion.dart';
@@ -172,24 +173,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       widget.onNeedsBoardChanged?.call(false);
       await _loadCurrentWallpaper();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Starter board activated! Loading your wallpapers...'),
-            backgroundColor: PinterestTheme.successBright,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
+        AppToast.show(
+          context,
+          message: 'Starter board activated! Loading wallpapers...',
+          icon: Icons.layers_rounded,
+          triggerHaptic: false,
         );
       }
     } catch (e) {
       if (mounted) {
-        HapticEngine.warning();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Could not select starter board: $e'),
-            backgroundColor: PinterestTheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
+        AppToast.show(
+          context,
+          message: 'Could not select starter board: $e',
+          type: AppToastType.error,
         );
       }
     } finally {
@@ -408,25 +404,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         _burstAnimController.forward(from: 0.0);
 
         if (notify) {
-          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: [
-                  const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Wallpaper set to ${Settings.getScreenTargetDisplayString(effectiveTarget)}!',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-              backgroundColor: PinterestTheme.successBright,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
+          AppToast.show(
+            context,
+            message: 'Wallpaper set to ${Settings.getScreenTargetDisplayString(effectiveTarget)}!',
+            icon: Icons.wallpaper_rounded,
+            triggerHaptic: false,
           );
         }
 
@@ -436,13 +418,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       }
     } catch (e) {
       if (!mounted) return;
-      HapticEngine.warning();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to set wallpaper: $e'),
-          backgroundColor: PinterestTheme.error,
-          behavior: SnackBarBehavior.floating,
-        ),
+      AppToast.show(
+        context,
+        message: 'Failed to set wallpaper: $e',
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) setState(() => _isApplyingPin = false);
@@ -460,22 +439,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       HapticEngine.successBurst();
       _burstAnimController.forward(from: 0.0);
 
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text('Synced for ${Settings.getScreenTargetDisplayString(_screenTarget)}!'),
-              ),
-            ],
-          ),
-          backgroundColor: PinterestTheme.successBright,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
+      AppToast.show(
+        context,
+        message: 'Synced for ${Settings.getScreenTargetDisplayString(_screenTarget)}!',
+        icon: Icons.autorenew_rounded,
+        triggerHaptic: false,
       );
 
       await _loadCurrentWallpaper();
@@ -484,24 +452,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       });
     } on ApiException catch (e) {
       if (!mounted) return;
-      HapticEngine.warning();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message),
-          backgroundColor: PinterestTheme.error,
-          behavior: SnackBarBehavior.floating,
-        ),
+      AppToast.show(
+        context,
+        message: e.message,
+        type: AppToastType.error,
       );
       await _loadCurrentWallpaper();
     } catch (e) {
       if (!mounted) return;
-      HapticEngine.warning();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Sync failed: $e'),
-          backgroundColor: PinterestTheme.error,
-          behavior: SnackBarBehavior.floating,
-        ),
+      AppToast.show(
+        context,
+        message: 'Sync failed: $e',
+        type: AppToastType.error,
       );
       await _loadCurrentWallpaper();
     } finally {
@@ -512,12 +474,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Future<void> _skipNow() async {
     if (_pins.isEmpty) return;
     if (_pins.length == 1) {
-      HapticEngine.tick();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Only 1 wallpaper in this board. Add more pins to rotate!'),
-          behavior: SnackBarBehavior.floating,
-        ),
+      AppToast.show(
+        context,
+        message: 'Only 1 wallpaper in this board. Add more pins to rotate!',
+        type: AppToastType.info,
       );
       return;
     }
@@ -585,16 +545,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     HapticEngine.pop();
 
     if (mounted) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Theme: ${Settings.getThemeModeDisplayString(nextMode)}'),
-          duration: const Duration(seconds: 1),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(PinterestTheme.radiusMd),
-          ),
-        ),
+      AppToast.show(
+        context,
+        message: 'Theme: ${Settings.getThemeModeDisplayString(nextMode)}',
+        type: AppToastType.info,
+        icon: Icons.palette_rounded,
+        duration: const Duration(milliseconds: 1400),
+        triggerHaptic: false,
       );
     }
   }

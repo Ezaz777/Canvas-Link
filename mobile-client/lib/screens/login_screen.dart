@@ -12,6 +12,7 @@ import '../services/auth_service.dart';
 import '../workers/wallpaper_worker.dart';
 import '../utils/image_utils.dart';
 import '../utils/pinterest_theme.dart';
+import '../widgets/app_toast.dart';
 import 'main_shell_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -130,20 +131,10 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       await ImageUtils.getScreenResolution();
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Row(
-            children: [
-              Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-              SizedBox(width: 10),
-              Expanded(child: Text('Logged in successfully! Loading your pins...')),
-            ],
-          ),
-          backgroundColor: const Color(0xFF10B981),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          duration: const Duration(seconds: 2),
-        ),
+      AppToast.show(
+        context,
+        message: 'Logged in! Loading your boards...',
+        icon: Icons.check_rounded,
       );
 
       Navigator.of(context).pushReplacement(
@@ -204,16 +195,10 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
 
   void _showToast(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message, style: const TextStyle(color: PinterestTheme.ink)),
-        backgroundColor: PinterestTheme.canvas,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(PinterestTheme.radiusMd),
-          side: const BorderSide(color: PinterestTheme.hairlineSoft),
-        ),
-      ),
+    AppToast.show(
+      context,
+      message: message,
+      type: AppToastType.info,
     );
   }
 
