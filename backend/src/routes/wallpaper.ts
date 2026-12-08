@@ -12,6 +12,12 @@ import { decrypt, encrypt } from '../utils/crypto';
 import { getSeededIndex, getTodayDateString, selectNextPin } from '../utils/sync';
 import { refreshAccessToken, getBoardPins, deletePin } from '../services/pinterest';
 import { verifyGooglePlayProductPurchase } from '../services/googlePlay';
+import {
+  isCuratedBoardId,
+  listCuratedBoards,
+  curatedBoardExists,
+  getCuratedBoardPins,
+} from '../db/curated';
 import { Env } from '../index';
 
 interface UserRow {
@@ -78,6 +84,11 @@ async function getCachedBoardPins(
   boardId: string,
   env: Env
 ): Promise<any[]> {
+  // Curated starter boards live directly in D1 and do not require Pinterest API calls
+  if (isCuratedBoardId(boardId)) {
+    return getCuratedBoardPins(boardId, env);
+  }
+
   const now = Date.now();
   const cached = pinsCache.get(boardId);
   if (cached && cached.expiresAt > now && cached.pins.length > 0) {
@@ -283,6 +294,8 @@ export function registerWallpaperRoutes(router: any) {
         unflagged_count: unflaggedCount,
         is_unflagged_cycle: isUnflaggedCycle,
         unflagged_pin_id: unflaggedPinId,
+        is_curated_board: isCuratedBoardId(targetBoardId),
+        board_id: targetBoardId,
         is_pro: isPro,
       });
     } catch (err: any) {
@@ -315,6 +328,16 @@ export function registerWallpaperRoutes(router: any) {
     const body = await (request as unknown as Request).json() as { board_id?: string | null, device_type?: string };
     const boardId = (body.board_id && body.board_id.trim() !== '' && body.board_id !== 'null') ? body.board_id.trim() : null;
     const deviceType = body.device_type || 'all';
+
+    if (boardId && isCuratedBoardId(boardId)) {
+      const exists = await curatedBoardExists(boardId, env);
+      if (!exists) {
+        return Response.json(
+          { error: 'Curated board not found', code: 'board_not_found' },
+          { status: 404 }
+        );
+      }
+    }
 
     if (deviceType === 'mobile') {
       await env.DB.prepare(
@@ -505,26 +528,36 @@ export function registerWallpaperRoutes(router: any) {
     }
 
     try {
-      const refreshToken = await decrypt(user.encrypted_refresh_token, env.ENCRYPTION_KEY);
-      const tokenData = await refreshAccessToken(refreshToken, env.PINTEREST_APP_ID, env.PINTEREST_APP_SECRET);
+      // Fetch curated starter boards from D1 (always available, even for brand-new Pinterest accounts)
+      const curatedBoards = await listCuratedBoards(env);
 
-      const response = await fetch('https://api.pinterest.com/v5/boards', {
-        headers: { Authorization: `Bearer ${tokenData.access_token}` },
-      });
+      let data: any = { items: [] };
+      try {
+        const refreshToken = await decrypt(user.encrypted_refresh_token, env.ENCRYPTION_KEY);
+        const tokenData = await refreshAccessToken(refreshToken, env.PINTEREST_APP_ID, env.PINTEREST_APP_SECRET);
 
-      if (!response.ok) {
-        throw new Error(`Failed to fetch boards: ${await response.text()}`);
+        const response = await fetch('https://api.pinterest.com/v5/boards', {
+          headers: { Authorization: `Bearer ${tokenData.access_token}` },
+        });
+
+        if (response.ok) {
+          data = await response.json();
+        } else {
+          console.warn('Pinterest /v5/boards non-OK:', response.status);
+        }
+      } catch (pinterestErr) {
+        console.warn('Failed to fetch personal Pinterest boards, returning curated boards:', pinterestErr);
       }
 
-      const data = await response.json() as any;
-      
+      data.curated_boards = curatedBoards;
+
       // Inject user's selected boards into the response cleanly
       data.selected_boards = {
         mobile: user.mobile_board_id || null,
         desktop: user.desktop_board_id || null,
         fallback: (user.mobile_board_id == null && user.desktop_board_id == null) ? user.board_id : null
       };
-      
+
       return Response.json(data);
     } catch (err: any) {
       console.error('Failed to get boards:', err);
@@ -621,6 +654,8 @@ export function registerWallpaperRoutes(router: any) {
         total_pins: formattedPins.length,
         flagged_count: flaggedCount,
         unflagged_count: Math.max(0, formattedPins.length - flaggedCount),
+        is_curated_board: isCuratedBoardId(targetBoardId),
+        board_id: targetBoardId,
       });
     } catch (err: any) {
       console.error('Failed to get board pins:', err);
@@ -772,6 +807,13 @@ export function registerWallpaperRoutes(router: any) {
     const pinId = request.params.pin_id;
     if (!pinId) {
       return Response.json({ error: 'Missing pin_id' }, { status: 400 });
+    }
+
+    if (pinId.startsWith('cp_')) {
+      return Response.json(
+        { error: 'Curated starter board pins are read-only and cannot be deleted.' },
+        { status: 400 }
+      );
     }
 
     let userId: string;

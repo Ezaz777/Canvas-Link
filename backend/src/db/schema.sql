@@ -33,3 +33,31 @@ CREATE TABLE IF NOT EXISTS board_wallpaper_state (
     PRIMARY KEY (user_id, board_id)
 );
 
+-- Preselected Curated Starter Boards (for users without personal Pinterest boards)
+CREATE TABLE IF NOT EXISTS curated_boards (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'Curated',
+    cover_image_url TEXT NOT NULL,
+    preview_urls TEXT NOT NULL DEFAULT '[]',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Pins belonging to Preselected Curated Starter Boards
+CREATE TABLE IF NOT EXISTS curated_pins (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL,
+    title TEXT,
+    image_url TEXT NOT NULL,
+    fallback_url TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (board_id) REFERENCES curated_boards(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_curated_pins_board_id ON curated_pins(board_id);
+
+

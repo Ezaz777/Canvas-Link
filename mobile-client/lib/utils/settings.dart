@@ -15,7 +15,11 @@ class Settings {
   static const String _screenHeightKey = 'device_screen_height';
   static const String _lastSyncDateKey = 'last_sync_date';
   static const String _dailySyncTimeKey = 'daily_sync_time';
-  static const String _hasSeenOnboardingKey = 'has_seen_onboarding_guide_v1';
+  static const String _hasSeenOnboardingKey = 'has_seen_onboarding_guide_v2';
+  static const String _hapticsEnabledKey = 'haptics_enabled_v1';
+  static const String _adFreeUntilKey = 'ad_free_until_ms';
+
+  static bool hapticsEnabledCache = true;
 
   // Frequencies in hours. 0 means Off.
   static const List<int> availableFrequencies = [0, 1, 6, 12, 24];
@@ -24,8 +28,8 @@ class Settings {
   static const List<String> availableTargets = ['both', 'home', 'lock'];
   static const List<String> availableScreenTargets = availableTargets;
 
-  // Theme modes: 'system', 'light', 'dark'
-  static const List<String> availableThemeModes = ['system', 'light', 'dark'];
+  // Theme modes: 'system', 'light', 'dark', 'amoled'
+  static const List<String> availableThemeModes = ['system', 'light', 'dark', 'amoled'];
 
   /// Cache device physical screen dimensions so background workers know exact resolution.
   static Future<void> saveScreenDimensions(int width, int height) async {
@@ -223,6 +227,8 @@ class Settings {
         return 'Light Mode';
       case 'dark':
         return 'Dark Mode';
+      case 'amoled':
+        return 'AMOLED Black';
       case 'system':
       default:
         return 'System Default';
@@ -325,5 +331,60 @@ class Settings {
     try {
       await _storage.write(key: _hasSeenOnboardingKey, value: seen.toString());
     } catch (_) {}
+  }
+
+  /// Whether tactile haptic feedback is enabled (defaults to true).
+  static Future<bool> getHapticsEnabled() async {
+    try {
+      final value = await _storage.read(key: _hapticsEnabledKey);
+      hapticsEnabledCache = value != 'false';
+      return hapticsEnabledCache;
+    } catch (_) {
+      hapticsEnabledCache = true;
+      return true;
+    }
+  }
+
+  /// Enable or disable tactile haptic feedback.
+  static Future<void> setHapticsEnabled(bool enabled) async {
+    hapticsEnabledCache = enabled;
+    try {
+      await _storage.write(key: _hapticsEnabledKey, value: enabled.toString());
+    } catch (_) {}
+  }
+
+  /// Get timestamp until which Rewarded Ad-Free Pass is active.
+  static Future<DateTime?> getAdFreeUntil() async {
+    try {
+      final value = await _storage.read(key: _adFreeUntilKey);
+      if (value != null) {
+        final ms = int.tryParse(value);
+        if (ms != null) {
+          return DateTime.fromMillisecondsSinceEpoch(ms);
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Persist Rewarded Ad-Free Pass expiration timestamp.
+  static Future<void> setAdFreeUntil(DateTime? until) async {
+    try {
+      if (until == null) {
+        await _storage.delete(key: _adFreeUntilKey);
+      } else {
+        await _storage.write(
+          key: _adFreeUntilKey,
+          value: until.millisecondsSinceEpoch.toString(),
+        );
+      }
+    } catch (_) {}
+  }
+
+  /// Check if Ad-Free Pass is currently active.
+  static Future<bool> isAdFreeActive() async {
+    final until = await getAdFreeUntil();
+    if (until == null) return false;
+    return until.isAfter(DateTime.now());
   }
 }

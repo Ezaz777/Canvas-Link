@@ -182,8 +182,8 @@ class ApiService {
     }
   }
 
-  /// Get all pins from the user's selected board.
-  Future<List<Map<String, dynamic>>> getBoardPins() async {
+  /// Get all pins + board metadata from the user's selected board.
+  Future<Map<String, dynamic>> getBoardPinsPayload() async {
     final response = await http.get(
       Uri.parse('$baseUrl/api/board-pins?device_type=mobile'),
       headers: _headers,
@@ -210,7 +210,12 @@ class ApiService {
       }
     }
 
-    final data = jsonDecode(response.body);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// Get all pins from the user's selected board.
+  Future<List<Map<String, dynamic>>> getBoardPins() async {
+    final data = await getBoardPinsPayload();
     return List<Map<String, dynamic>>.from(data['pins'] ?? []);
   }
 

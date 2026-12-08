@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import '../utils/settings.dart';
 
-/// Service managing AdMob ads (Rewarded, Interstitial, and Banners).
-///
-/// Monetizes the app while keeping 100% of features free for all users.
+/// Service managing AdMob ads (Rewarded, Interstitial, and Banners)
+/// with respectful pacing, cooldowns, and a 24-Hour Rewarded Ad-Free Pass.
 class AdService {
   static final AdService instance = AdService._internal();
   AdService._internal();
@@ -13,6 +13,15 @@ class AdService {
 
   InterstitialAd? _interstitialAd;
   bool _isInterstitialAdLoading = false;
+
+  DateTime? _lastInterstitialShownAt;
+  int _successfulActionCount = 0;
+
+  static const Duration interstitialCooldown = Duration(seconds: 120);
+  static const int actionsPerInterstitial = 2;
+
+  /// Reactive notifier so all ad windows collapse immediately when Ad-Free Pass is active.
+  final ValueNotifier<bool> adFreeNotifier = ValueNotifier<bool>(false);
 
   // Standard Google AdMob test IDs for Android.
   // Replace these with your production AdMob Unit IDs before release:
@@ -25,16 +34,35 @@ class AdService {
   static String get interstitialAdUnitId => testInterstitialId;
   static String get rewardedAdUnitId => testRewardedId;
 
-  /// Initialize AdMob SDK and preload initial ads.
+  /// Initialize AdMob SDK, check Ad-Free pass status, and preload initial ads.
   Future<void> initialize() async {
+    await refreshAdFreeStatus();
     try {
       await MobileAds.instance.initialize();
-      loadRewardedAd();
-      loadInterstitialAd();
+      if (!adFreeNotifier.value) {
+        loadRewardedAd();
+        loadInterstitialAd();
+      } else {
+        loadRewardedAd();
+      }
       debugPrint('[AdService] MobileAds initialized successfully');
     } catch (e) {
       debugPrint('[AdService] Failed to initialize MobileAds: $e');
     }
+  }
+
+  /// Sync [adFreeNotifier] with stored expiration timestamp.
+  Future<bool> refreshAdFreeStatus() async {
+    final active = await Settings.isAdFreeActive();
+    adFreeNotifier.value = active;
+    return active;
+  }
+
+  /// Grant a temporary Ad-Free Pass (default 24 hours).
+  Future<void> grantAdFreePass({Duration duration = const Duration(hours: 24)}) async {
+    final until = DateTime.now().add(duration);
+    await Settings.setAdFreeUntil(until);
+    adFreeNotifier.value = true;
   }
 
   /// Preload a Rewarded Ad so it's ready when user requests it.
@@ -96,6 +124,44 @@ class AdService {
     );
   }
 
+  /// Show a rewarded ad to unlock the 24-Hour Ad-Free Pass.
+  Future<void> showRewardedAdForPass({
+    required VoidCallback onGranted,
+    VoidCallback? onNotReady,
+  }) async {
+    if (_rewardedAd != null) {
+      bool rewardEarned = false;
+      final prevCallback = _rewardedAd!.fullScreenContentCallback;
+      _rewardedAd!.fullScreenContentCallback = FullScreenContentCallback(
+        onAdDismissedFullScreenContent: (RewardedAd ad) async {
+          ad.dispose();
+          _rewardedAd = null;
+          loadRewardedAd();
+          if (rewardEarned) {
+            await grantAdFreePass();
+            onGranted();
+          }
+        },
+        onAdFailedToShowFullScreenContent: (RewardedAd ad, AdError error) {
+          prevCallback?.onAdFailedToShowFullScreenContent?.call(ad, error);
+          ad.dispose();
+          _rewardedAd = null;
+          loadRewardedAd();
+          onNotReady?.call();
+        },
+      );
+      _rewardedAd!.show(
+        onUserEarnedReward: (AdWithoutView ad, RewardItem reward) {
+          debugPrint('[AdService] User earned reward: ${reward.amount} ${reward.type}');
+          rewardEarned = true;
+        },
+      );
+    } else {
+      loadRewardedAd();
+      onNotReady?.call();
+    }
+  }
+
   /// Show a rewarded ad. If not ready, calls [onRewardEarned] gracefully so user is never blocked.
   Future<void> showRewardedAd({required VoidCallback onRewardEarned}) async {
     if (_rewardedAd != null) {
@@ -111,8 +177,39 @@ class AdService {
     }
   }
 
+  /// Pace interstitials cleanly: never on error, capped at once every 120s and every 2nd success.
+  Future<void> maybeShowInterstitialAfterSuccess({VoidCallback? onComplete}) async {
+    final isAdFree = await refreshAdFreeStatus();
+    if (isAdFree) {
+      onComplete?.call();
+      return;
+    }
+
+    _successfulActionCount += 1;
+    final now = DateTime.now();
+    final cooldownElapsed = _lastInterstitialShownAt == null ||
+        now.difference(_lastInterstitialShownAt!) >= interstitialCooldown;
+
+    if (!cooldownElapsed || _successfulActionCount % actionsPerInterstitial != 0) {
+      onComplete?.call();
+      return;
+    }
+
+    if (_interstitialAd != null) {
+      _lastInterstitialShownAt = now;
+      await showInterstitialAd(onComplete: onComplete);
+    } else {
+      loadInterstitialAd();
+      onComplete?.call();
+    }
+  }
+
   /// Show an interstitial ad if ready. Always invokes [onComplete].
   Future<void> showInterstitialAd({VoidCallback? onComplete}) async {
+    if (adFreeNotifier.value) {
+      onComplete?.call();
+      return;
+    }
     if (_interstitialAd != null) {
       _interstitialAd!.fullScreenContentCallback = FullScreenContentCallback(
         onAdDismissedFullScreenContent: (InterstitialAd ad) {

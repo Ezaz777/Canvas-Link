@@ -3,11 +3,23 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../utils/haptics.dart';
 import '../utils/pinterest_theme.dart';
+import '../widgets/ad_banner_widget.dart';
+import '../widgets/premium_motion.dart';
 import 'login_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  final bool embeddedInShell;
+  final VoidCallback? onBoardChanged;
+  final int refreshSignal;
+
+  const DashboardScreen({
+    super.key,
+    this.embeddedInShell = false,
+    this.onBoardChanged,
+    this.refreshSignal = 0,
+  });
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -16,13 +28,22 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   bool _isLoading = true;
   String? _errorMessage;
-  List<dynamic> _boards = [];
+  List<dynamic> _personalBoards = [];
+  List<dynamic> _curatedBoards = [];
   Map<String, dynamic> _selectedBoards = {};
 
   @override
   void initState() {
     super.initState();
     _loadBoards();
+  }
+
+  @override
+  void didUpdateWidget(covariant DashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshSignal != oldWidget.refreshSignal) {
+      _loadBoards();
+    }
   }
 
   Future<void> _loadBoards() async {
@@ -41,14 +62,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final api = ApiService(token);
       final data = await api.getBoards();
 
+      if (!mounted) return;
       setState(() {
-        _boards = data['items'] ?? [];
+        _personalBoards = data['items'] ?? [];
+        _curatedBoards = data['curated_boards'] ?? [];
         _selectedBoards = data['selected_boards'] ?? {};
         _isLoading = false;
       });
     } on UnauthorizedException {
       _logout();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = e.toString();
         _isLoading = false;
@@ -57,6 +81,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _setBoard(String? boardId, String deviceType) async {
+    HapticEngine.confirm();
     try {
       final token = await AuthService.getToken();
       if (token == null) return;
@@ -64,6 +89,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final api = ApiService(token);
       await api.setBoard(boardId, deviceType);
 
+      if (!mounted) return;
       setState(() {
         _selectedBoards[deviceType] = boardId;
         if (boardId == null) {
@@ -71,53 +97,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
         }
       });
 
-      if (mounted) {
-        final deviceName = deviceType == 'mobile' ? 'Mobile' : 'PC';
-        final isDeactivated = boardId == null;
-        final snackBarBg = PinterestTheme.isDark(context)
-            ? const Color(0xFF262622)
-            : PinterestTheme.charcoal;
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Icon(
+      widget.onBoardChanged?.call();
+
+      final deviceName = deviceType == 'mobile' ? 'Mobile' : 'PC';
+      final isDeactivated = boardId == null;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Icon(
+                isDeactivated
+                    ? Icons.remove_circle_outline_rounded
+                    : Icons.check_circle_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
                   isDeactivated
-                      ? Icons.remove_circle_outline_rounded
-                      : Icons.check_circle_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    isDeactivated
-                        ? 'Board removed from $deviceName.'
-                        : 'Board activated for $deviceName!',
-                    style: GoogleFonts.inter(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
+                      ? 'Board removed from $deviceName.'
+                      : 'Board activated for $deviceName!',
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13.5,
                   ),
                 ),
-              ],
-            ),
-            backgroundColor: snackBarBg,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(PinterestTheme.radiusMd)),
+              ),
+            ],
           ),
-        );
-      }
+          backgroundColor: isDeactivated
+              ? PinterestTheme.charcoal
+              : PinterestTheme.successBright,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(PinterestTheme.radiusMd)),
+        ),
+      );
     } catch (e) {
       if (mounted) {
+        HapticEngine.warning();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to update board: $e', style: const TextStyle(color: Colors.white)),
+            content: Text('Failed to update board: $e',
+                style: const TextStyle(color: Colors.white)),
             backgroundColor: PinterestTheme.error,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(PinterestTheme.radiusMd)),
           ),
         );
       }
@@ -135,253 +162,596 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
     return Scaffold(
       backgroundColor: PinterestTheme.getSurfaceSoft(context),
-      appBar: AppBar(
-        title: Text(
-          'Your Boards',
-          style: GoogleFonts.inter(
-            color: PinterestTheme.getInk(context),
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-          ),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            _buildHeader(context),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _loadBoards,
+                color: PinterestTheme.primary,
+                backgroundColor: PinterestTheme.getCanvas(context),
+                child: _buildBody(context, bottomInset),
+              ),
+            ),
+          ],
         ),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: PinterestTheme.getInk(context)),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        backgroundColor: PinterestTheme.getSurfaceSoft(context),
-        elevation: 0,
       ),
-      body: _buildBody(),
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildHeader(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 16, 10),
+      child: Row(
+        children: [
+          if (!widget.embeddedInShell) ...[
+            BouncyTap(
+              onTap: () => Navigator.of(context).pop(),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: PinterestTheme.getSurfaceCard(context),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: PinterestTheme.getHairlineSoft(context)),
+                ),
+                child: Icon(Icons.arrow_back_rounded,
+                    size: 20, color: PinterestTheme.getInk(context)),
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Boards',
+                  style: GoogleFonts.inter(
+                    color: PinterestTheme.getInk(context),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 20,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                Text(
+                  'Link your Pinterest boards or pick a curated pack',
+                  style: GoogleFonts.inter(
+                    color: PinterestTheme.getMute(context),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          BouncyTap(
+            onTap: _loadBoards,
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: PinterestTheme.getSurfaceCard(context),
+                shape: BoxShape.circle,
+                border: Border.all(color: PinterestTheme.getHairlineSoft(context)),
+              ),
+              child: Icon(Icons.refresh_rounded,
+                  size: 19, color: PinterestTheme.getInk(context)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context, double bottomInset) {
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(
-          color: PinterestTheme.primary,
-          strokeWidth: 2.5,
-        ),
+      return ListView(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, bottomInset + 104),
+        children: const [
+          ShimmerBox(height: 120),
+          SizedBox(height: 12),
+          ShimmerBox(height: 180),
+          SizedBox(height: 12),
+          ShimmerBox(height: 180),
+        ],
       );
     }
 
     if (_errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline_rounded,
-                  color: PinterestTheme.error, size: 44),
-              const SizedBox(height: 16),
-              Text(
-                'Failed to load boards',
-                style: GoogleFonts.inter(
-                  color: PinterestTheme.getInk(context),
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+      return ListView(
+        padding: EdgeInsets.fromLTRB(24, 48, 24, bottomInset + 104),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: PinterestTheme.cardDecoration(context: context, soft: true),
+            child: Column(
+              children: [
+                const Icon(Icons.error_outline_rounded,
+                    color: PinterestTheme.error, size: 44),
+                const SizedBox(height: 12),
+                Text(
+                  'Failed to load boards',
+                  style: GoogleFonts.inter(
+                    color: PinterestTheme.getInk(context),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _errorMessage!,
-                style: GoogleFonts.inter(
-                  color: PinterestTheme.getMute(context),
-                  fontSize: 13,
+                const SizedBox(height: 8),
+                Text(
+                  _errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                    color: PinterestTheme.getMute(context),
+                    fontSize: 13,
+                  ),
                 ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: _loadBoards,
-                style: PinterestTheme.secondaryButtonStyle(context: context, height: 40),
-                child: const Text('Retry'),
-              ),
-            ],
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: _loadBoards,
+                  style: PinterestTheme.primaryButtonStyle(context: context),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       );
     }
 
-    if (_boards.isEmpty) {
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: PinterestTheme.getSurfaceCard(context),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: PinterestTheme.getHairline(context)),
+    return ListView(
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      padding: EdgeInsets.fromLTRB(16, 6, 16, bottomInset + 104),
+      children: [
+        // Section 1: Personal Pinterest Boards
+        _sectionHeader(
+          context,
+          title: 'My Pinterest Boards',
+          subtitle: _personalBoards.isEmpty
+              ? 'No personal boards yet on Pinterest'
+              : '${_personalBoards.length} boards synced from your account',
+        ),
+        const SizedBox(height: 10),
+
+        if (_personalBoards.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: PinterestTheme.cardDecoration(context: context, soft: true),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: PinterestTheme.primary.withOpacity(0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.collections_bookmark_rounded,
+                        color: PinterestTheme.primary,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'New to Pinterest? Pick any Preselected Starter Board below right away—or create your own board on Pinterest anytime.',
+                        style: GoogleFonts.inter(
+                          color: PinterestTheme.getBody(context),
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                child: const Icon(
-                  Icons.collections_bookmark_rounded,
-                  color: PinterestTheme.primary,
-                  size: 32,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'No Pinterest Boards Found',
-                style: GoogleFonts.inter(
-                  color: PinterestTheme.getInk(context),
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'You don\'t have any boards in your Pinterest account yet. Create a board on Pinterest, save some wallpapers into it, and come back here to link it!',
-                style: GoogleFonts.inter(
-                  color: PinterestTheme.getMute(context),
-                  fontSize: 14,
-                  height: 1.5,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 28),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton.icon(
-                  onPressed: () => launchUrl(
+                const SizedBox(height: 14),
+                BouncyTap(
+                  onTap: () => launchUrl(
                     Uri.parse('https://www.pinterest.com'),
                     mode: LaunchMode.externalApplication,
                   ),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                  label: const Text('Open Pinterest'),
-                  style: PinterestTheme.primaryButtonStyle(context: context, height: 44),
+                  child: Container(
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: PinterestTheme.getSecondaryBg(context),
+                      borderRadius: BorderRadius.circular(PinterestTheme.radiusFull),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.open_in_new_rounded,
+                            size: 16, color: PinterestTheme.getInk(context)),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Create a Board on Pinterest',
+                          style: GoogleFonts.inter(
+                            color: PinterestTheme.getInk(context),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
+              ],
+            ),
+          )
+        else
+          ...List.generate(_personalBoards.length, (i) {
+            return _buildPersonalBoardCard(
+              context,
+              Map<String, dynamic>.from(_personalBoards[i] as Map),
+              i,
+            );
+          }),
+
+        // Framed Ad Window between Personal & Starter Boards
+        const AdBannerWidget(
+          style: AdWindowStyle.adaptiveBanner,
+          margin: EdgeInsets.symmetric(vertical: 16),
+        ),
+
+        // Section 2: Preselected Curated Starter Boards (Database-backed)
+        if (_curatedBoards.isNotEmpty) ...[
+          _sectionHeader(
+            context,
+            title: 'Starter Boards',
+            subtitle: 'Preselected curated packs ready in 1 tap',
+            badgeText: 'DATABASE',
+          ),
+          const SizedBox(height: 10),
+          ...List.generate(_curatedBoards.length, (i) {
+            return _buildCuratedBoardCard(
+              context,
+              Map<String, dynamic>.from(_curatedBoards[i] as Map),
+              i,
+            );
+          }),
+        ],
+      ],
+    );
+  }
+
+  Widget _sectionHeader(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    String? badgeText,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.inter(
+                      color: PinterestTheme.getInk(context),
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  if (badgeText != null) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: PinterestTheme.primary.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        badgeText,
+                        style: GoogleFonts.inter(
+                          color: PinterestTheme.primary,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton.icon(
-                  onPressed: _loadBoards,
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Refresh Boards'),
-                  style: PinterestTheme.secondaryButtonStyle(context: context, height: 44),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: GoogleFonts.inter(
+                  color: PinterestTheme.getMute(context),
+                  fontSize: 12,
                 ),
               ),
             ],
           ),
         ),
-      );
-    }
+      ],
+    );
+  }
 
-    return RefreshIndicator(
-      onRefresh: _loadBoards,
-      color: PinterestTheme.primary,
-      backgroundColor: PinterestTheme.getCanvas(context),
-      child: ListView.builder(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom + 48),
-        itemCount: _boards.length,
-        itemBuilder: (context, index) {
-          final board = _boards[index];
-          final boardId = board['id'] as String;
-          final boardName = board['name'] as String;
-          final pinCount = board['pin_count'] as int?;
+  Widget _buildPersonalBoardCard(
+    BuildContext context,
+    Map<String, dynamic> board,
+    int index,
+  ) {
+    final boardId = board['id'] as String;
+    final boardName = board['name'] as String? ?? 'Untitled Board';
+    final pinCount = board['pin_count'] as int?;
+    final isMobile = _selectedBoards['mobile'] == boardId ||
+        (_selectedBoards['mobile'] == null && _selectedBoards['fallback'] == boardId);
+    final isDesktop = _selectedBoards['desktop'] == boardId ||
+        (_selectedBoards['desktop'] == null && _selectedBoards['fallback'] == boardId);
 
-          final isMobile = _selectedBoards['mobile'] == boardId ||
-              (_selectedBoards['mobile'] == null && _selectedBoards['fallback'] == boardId);
-          final isDesktop = _selectedBoards['desktop'] == boardId ||
-              (_selectedBoards['desktop'] == null && _selectedBoards['fallback'] == boardId);
-
-          return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: PinterestTheme.cardDecoration(context: context, soft: false),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          boardName,
-                          style: GoogleFonts.inter(
-                            color: PinterestTheme.getInk(context),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+    return StaggeredEntrance(
+      index: index,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: PinterestTheme.getSurfaceCard(context),
+          borderRadius: BorderRadius.circular(PinterestTheme.radiusMd),
+          border: Border.all(
+            color: isMobile
+                ? PinterestTheme.primary
+                : PinterestTheme.getHairlineSoft(context),
+            width: isMobile ? 1.5 : 1.0,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    boardName,
+                    style: GoogleFonts.inter(
+                      color: PinterestTheme.getInk(context),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (pinCount != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: PinterestTheme.getCanvas(context),
+                      borderRadius: BorderRadius.circular(PinterestTheme.radiusFull),
+                      border: Border.all(color: PinterestTheme.getHairlineSoft(context)),
+                    ),
+                    child: Text(
+                      '$pinCount pins',
+                      style: GoogleFonts.inter(
+                        color: PinterestTheme.getMute(context),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                       ),
-                      if (pinCount != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: PinterestTheme.getSurfaceCard(context),
-                            borderRadius: BorderRadius.circular(PinterestTheme.radiusFull),
-                            border: Border.all(color: PinterestTheme.getHairline(context)),
-                          ),
-                          child: Text(
-                            '$pinCount pins',
-                            style: GoogleFonts.inter(
-                              color: PinterestTheme.getMute(context),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _deviceButtonsRow(context, boardId, isMobile, isDesktop),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCuratedBoardCard(
+    BuildContext context,
+    Map<String, dynamic> board,
+    int index,
+  ) {
+    final boardId = board['id'] as String;
+    final boardName = board['name'] as String? ?? 'Starter Board';
+    final description = board['description'] as String? ?? '';
+    final category = board['category'] as String? ?? 'Curated';
+    final pinCount = board['pin_count'] as int? ?? 0;
+    final previews = List<String>.from(board['preview_urls'] ?? []);
+
+    final isMobile = _selectedBoards['mobile'] == boardId ||
+        (_selectedBoards['mobile'] == null && _selectedBoards['fallback'] == boardId);
+    final isDesktop = _selectedBoards['desktop'] == boardId ||
+        (_selectedBoards['desktop'] == null && _selectedBoards['fallback'] == boardId);
+
+    return StaggeredEntrance(
+      index: index,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(
+          color: PinterestTheme.getSurfaceCard(context),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isMobile
+                ? PinterestTheme.primary
+                : PinterestTheme.getHairlineSoft(context),
+            width: isMobile ? 1.8 : 1.0,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 3-Thumbnail Collage Preview Strip
+              if (previews.isNotEmpty) ...[
+                SizedBox(
+                  height: 98,
+                  child: Row(
+                    children: List.generate(
+                      previews.length.clamp(0, 3),
+                      (idx) => Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(right: idx < 2 ? 6 : 0),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.network(
+                              previews[idx],
+                              fit: BoxFit.cover,
+                              loadingBuilder: (c, child, prog) =>
+                                  prog == null ? child : const ShimmerBox(borderRadius: 0),
+                              errorBuilder: (_, __, ___) =>
+                                  const ShimmerBox(borderRadius: 0),
                             ),
                           ),
                         ),
-                    ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () => _setBoard(isMobile ? null : boardId, 'mobile'),
-                          icon: Icon(
-                            isMobile ? Icons.check_circle_rounded : Icons.smartphone_rounded,
-                            size: 16,
-                          ),
-                          label: Text(
-                            isMobile ? 'Mobile Active' : 'Set for Mobile',
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                          style: isMobile
-                              ? PinterestTheme.primaryButtonStyle(context: context, height: 38)
-                              : PinterestTheme.secondaryButtonStyle(context: context, height: 38),
-                        ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: PinterestTheme.primary.withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      category,
+                      style: GoogleFonts.inter(
+                        color: PinterestTheme.primary,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () => _setBoard(isDesktop ? null : boardId, 'desktop'),
-                          icon: Icon(
-                            isDesktop ? Icons.check_circle_rounded : Icons.monitor_rounded,
-                            size: 16,
-                          ),
-                          label: Text(
-                            isDesktop ? 'PC Active' : 'Set for PC',
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                          style: isDesktop
-                              ? PinterestTheme.primaryButtonStyle(context: context, height: 38)
-                              : PinterestTheme.secondaryButtonStyle(context: context, height: 38),
-                        ),
-                      ),
-                    ],
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '$pinCount wallpapers',
+                    style: GoogleFonts.inter(
+                      color: PinterestTheme.getMute(context),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                boardName,
+                style: GoogleFonts.inter(
+                  color: PinterestTheme.getInk(context),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  description,
+                  style: GoogleFonts.inter(
+                    color: PinterestTheme.getMute(context),
+                    fontSize: 12.5,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              _deviceButtonsRow(context, boardId, isMobile, isDesktop),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _deviceButtonsRow(
+    BuildContext context,
+    String boardId,
+    bool isMobile,
+    bool isDesktop,
+  ) {
+    return Row(
+      children: [
+        Expanded(
+          child: BouncyTap(
+            enableHaptic: false,
+            onTap: () => _setBoard(isMobile ? null : boardId, 'mobile'),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              height: 40,
+              decoration: BoxDecoration(
+                color: isMobile
+                    ? PinterestTheme.primary
+                    : PinterestTheme.getSecondaryBg(context),
+                borderRadius: BorderRadius.circular(PinterestTheme.radiusFull),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    isMobile ? Icons.check_circle_rounded : Icons.smartphone_rounded,
+                    size: 16,
+                    color: isMobile ? Colors.white : PinterestTheme.getInk(context),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    isMobile ? 'Mobile Active' : 'Use on Mobile',
+                    style: GoogleFonts.inter(
+                      color: isMobile ? Colors.white : PinterestTheme.getInk(context),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: BouncyTap(
+            enableHaptic: false,
+            onTap: () => _setBoard(isDesktop ? null : boardId, 'desktop'),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              height: 40,
+              decoration: BoxDecoration(
+                color: isDesktop
+                    ? PinterestTheme.primary
+                    : PinterestTheme.getSecondaryBg(context),
+                borderRadius: BorderRadius.circular(PinterestTheme.radiusFull),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    isDesktop ? Icons.check_circle_rounded : Icons.monitor_rounded,
+                    size: 16,
+                    color: isDesktop ? Colors.white : PinterestTheme.getInk(context),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    isDesktop ? 'PC Active' : 'Use on PC',
+                    style: GoogleFonts.inter(
+                      color: isDesktop ? Colors.white : PinterestTheme.getInk(context),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
-
-

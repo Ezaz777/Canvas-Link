@@ -12,7 +12,7 @@ import '../services/auth_service.dart';
 import '../workers/wallpaper_worker.dart';
 import '../utils/image_utils.dart';
 import '../utils/pinterest_theme.dart';
-import 'home_screen.dart';
+import 'main_shell_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -147,7 +147,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       );
 
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        MaterialPageRoute(builder: (_) => const MainShellScreen()),
       );
     } catch (e) {
       _showToast('Invalid authentication. Please try again.');

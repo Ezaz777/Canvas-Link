@@ -38,6 +38,15 @@ class PinterestTheme {
   static const Color secondaryBgDark = Color(0xFF33332E); // Deep gray secondary button fill
   static const Color secondaryPressedDark = Color(0xFF45453E);
 
+  // Surfaces & Backgrounds (True AMOLED Black Mode)
+  static const Color canvasAmoled = Color(0xFF000000);
+  static const Color surfaceSoftAmoled = Color(0xFF000000);
+  static const Color surfaceCardAmoled = Color(0xFF101012);
+  static const Color surfaceElevatedAmoled = Color(0xFF16161A);
+  static const Color secondaryBgAmoled = Color(0xFF1E1E22);
+  static const Color hairlineAmoled = Color(0xFF26262B);
+  static const Color hairlineSoftAmoled = Color(0xFF1A1A1F);
+
   // Dividers & Hairlines (Dark Mode)
   static const Color hairlineDark = Color(0xFF383832);
   static const Color hairlineSoftDark = Color(0xFF2C2C26);
@@ -70,14 +79,23 @@ class PinterestTheme {
   static const double spaceXl = 24.0;
   static const double spaceXxl = 32.0;
 
-  // Dynamic theme mode notifier for real-time reactivity across the app
+  // Dynamic theme mode & AMOLED notifiers for real-time reactivity across the app
   static final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier<ThemeMode>(ThemeMode.system);
+  static final ValueNotifier<bool> amoledNotifier = ValueNotifier<bool>(false);
+  static final ValueNotifier<String> themePreferenceNotifier = ValueNotifier<String>('system');
+
+  static void applyThemePreference(String mode) {
+    themePreferenceNotifier.value = mode;
+    amoledNotifier.value = (mode == 'amoled');
+    themeModeNotifier.value = stringToThemeMode(mode);
+  }
 
   static ThemeMode stringToThemeMode(String mode) {
     switch (mode) {
       case 'light':
         return ThemeMode.light;
       case 'dark':
+      case 'amoled':
         return ThemeMode.dark;
       case 'system':
       default:
@@ -86,6 +104,9 @@ class PinterestTheme {
   }
 
   static String themeModeToString(ThemeMode mode) {
+    if (amoledNotifier.value && mode == ThemeMode.dark) {
+      return 'amoled';
+    }
     switch (mode) {
       case ThemeMode.light:
         return 'light';
@@ -102,17 +123,29 @@ class PinterestTheme {
     return Theme.of(context).brightness == Brightness.dark;
   }
 
-  static Color getSurfaceSoft(BuildContext context) =>
-      isDark(context) ? surfaceSoftDark : surfaceSoft;
+  static bool isAmoled(BuildContext context) {
+    return isDark(context) && amoledNotifier.value;
+  }
 
-  static Color getCanvas(BuildContext context) =>
-      isDark(context) ? canvasDark : canvas;
+  static Color getSurfaceSoft(BuildContext context) {
+    if (!isDark(context)) return surfaceSoft;
+    return isAmoled(context) ? surfaceSoftAmoled : surfaceSoftDark;
+  }
 
-  static Color getSurfaceCard(BuildContext context) =>
-      isDark(context) ? surfaceCardDark : surfaceCard;
+  static Color getCanvas(BuildContext context) {
+    if (!isDark(context)) return canvas;
+    return isAmoled(context) ? canvasAmoled : canvasDark;
+  }
 
-  static Color getSurfaceElevated(BuildContext context) =>
-      isDark(context) ? surfaceElevatedDark : canvas;
+  static Color getSurfaceCard(BuildContext context) {
+    if (!isDark(context)) return surfaceCard;
+    return isAmoled(context) ? surfaceCardAmoled : surfaceCardDark;
+  }
+
+  static Color getSurfaceElevated(BuildContext context) {
+    if (!isDark(context)) return canvas;
+    return isAmoled(context) ? surfaceElevatedAmoled : surfaceElevatedDark;
+  }
 
   static Color getInk(BuildContext context) =>
       isDark(context) ? inkDark : ink;
@@ -126,14 +159,20 @@ class PinterestTheme {
   static Color getAsh(BuildContext context) =>
       isDark(context) ? ashDark : ash;
 
-  static Color getHairline(BuildContext context) =>
-      isDark(context) ? hairlineDark : hairline;
+  static Color getHairline(BuildContext context) {
+    if (!isDark(context)) return hairline;
+    return isAmoled(context) ? hairlineAmoled : hairlineDark;
+  }
 
-  static Color getHairlineSoft(BuildContext context) =>
-      isDark(context) ? hairlineSoftDark : hairlineSoft;
+  static Color getHairlineSoft(BuildContext context) {
+    if (!isDark(context)) return hairlineSoft;
+    return isAmoled(context) ? hairlineSoftAmoled : hairlineSoftDark;
+  }
 
-  static Color getSecondaryBg(BuildContext context) =>
-      isDark(context) ? secondaryBgDark : secondaryBg;
+  static Color getSecondaryBg(BuildContext context) {
+    if (!isDark(context)) return secondaryBg;
+    return isAmoled(context) ? secondaryBgAmoled : secondaryBgDark;
+  }
 
   // Primary Button Style per DESIGN.md (Height 40-44, rounded 16px or custom pill, Pinterest Red)
   static ButtonStyle primaryButtonStyle({
@@ -200,17 +239,22 @@ class PinterestTheme {
     );
   }
 
-  // Card Decoration (Theme-adaptive warm-cream or dark charcoal, 16px radius)
+  // Card Decoration (Theme-adaptive warm-cream, dark charcoal, or true AMOLED, 16px radius)
   static BoxDecoration cardDecoration({
     BuildContext? context,
     bool soft = false,
     bool border = true,
   }) {
     final dark = context != null && isDark(context);
+    final amoled = context != null && isAmoled(context);
     final bgColor = soft
-        ? (dark ? surfaceCardDark : surfaceCard)
-        : (dark ? surfaceElevatedDark : canvas);
-    final borderColor = dark ? hairlineSoftDark : hairlineSoft;
+        ? (amoled ? surfaceCardAmoled : dark ? surfaceCardDark : surfaceCard)
+        : (amoled ? surfaceElevatedAmoled : dark ? surfaceElevatedDark : canvas);
+    final borderColor = amoled
+        ? hairlineSoftAmoled
+        : dark
+            ? hairlineSoftDark
+            : hairlineSoft;
 
     return BoxDecoration(
       color: bgColor,
@@ -300,6 +344,42 @@ class PinterestTheme {
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: surfaceSoftDark,
+        foregroundColor: inkDark,
+        elevation: 0,
+        centerTitle: true,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        titleTextStyle: GoogleFonts.inter(
+          color: inkDark,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: primaryButtonStyle(),
+      ),
+    );
+  }
+
+  // Complete Material 3 True AMOLED Black Theme
+  static ThemeData get amoledTheme {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: primary,
+        brightness: Brightness.dark,
+        surface: surfaceSoftAmoled,
+      ),
+      scaffoldBackgroundColor: surfaceSoftAmoled,
+      canvasColor: canvasAmoled,
+      cardColor: surfaceCardAmoled,
+      dividerColor: hairlineAmoled,
+      textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme).apply(
+        bodyColor: bodyDark,
+        displayColor: inkDark,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: surfaceSoftAmoled,
         foregroundColor: inkDark,
         elevation: 0,
         centerTitle: true,
