@@ -9,9 +9,9 @@ import '../widgets/premium_motion.dart';
 import 'login_screen.dart';
 import 'main_shell_screen.dart';
 
-/// Animated PhoneWalls-inspired sliding walkthrough showcasing all features
-/// of the new update: opposing waterfall gallery, peek carousel & floating nav,
-/// database starter boards, and a live Light / Dark / AMOLED theme preview.
+/// Animated sliding walkthrough following DESIGN.md's photography-first
+/// warm-cream/charcoal + Pinterest Red palette while preserving the dynamic
+/// waterfall, side-peeking carousel, fanned starter boards, and live theme preview.
 class OnboardingScreen extends StatefulWidget {
   final bool isReviewMode;
 
@@ -27,7 +27,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   late final AnimationController _waterfallController;
   late final AnimationController _sideFloatController;
   int _currentPage = 0;
-  String _selectedTheme = 'dark';
+  String _selectedTheme = 'system';
 
   static const int _totalPages = 4;
 
@@ -62,9 +62,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final saved = await Settings.getThemeMode();
     if (!mounted) return;
     setState(() {
-      _selectedTheme = (saved == 'light' || saved == 'dark' || saved == 'amoled')
-          ? saved
-          : 'dark';
+      _selectedTheme = saved;
     });
   }
 
@@ -131,23 +129,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isSlide4 = _currentPage == 3;
-    final isLightSlide4 = isSlide4 && _selectedTheme == 'light';
-
-    final bgColor = isSlide4
-        ? (_selectedTheme == 'light'
-            ? const Color(0xFFF6F6F3)
-            : _selectedTheme == 'amoled'
-                ? const Color(0xFF000000)
-                : const Color(0xFF121215))
-        : const Color(0xFF090A0D);
-
-    final inkColor = isLightSlide4 ? const Color(0xFF111114) : Colors.white;
-    final muteColor = isLightSlide4 ? const Color(0xFF62625B) : Colors.white70;
+    final surfaceSoft = PinterestTheme.getSurfaceSoft(context);
+    final secondaryBg = PinterestTheme.getSecondaryBg(context);
+    final hairline = PinterestTheme.getHairline(context);
+    final inkColor = PinterestTheme.getInk(context);
+    final isSlide1 = _currentPage == 0;
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 320),
-      color: bgColor,
+      duration: const Duration(milliseconds: 280),
+      color: surfaceSoft,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Stack(
@@ -158,14 +148,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               onPageChanged: _onPageChanged,
               physics: const BouncingScrollPhysics(),
               children: [
-                _buildSlide1Waterfall(),
-                _buildSlide2PeekAndNav(),
-                _buildSlide3StarterBoards(),
-                _buildSlide4MakeItYours(bgColor, inkColor, muteColor),
+                _buildSlide1Waterfall(context),
+                _buildSlide2PeekAndNav(context),
+                _buildSlide3StarterBoards(context),
+                _buildSlide4MakeItYours(context),
               ],
             ),
 
-            // Top Segmented Progress Bars + Skip
+            // Top Segmented Progress Bars + Header Pill (DESIGN.md tokens)
             SafeArea(
               bottom: false,
               child: Padding(
@@ -180,13 +170,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 280),
                             margin: EdgeInsets.only(right: idx < _totalPages - 1 ? 6 : 0),
-                            height: 3.5,
+                            height: 4,
                             decoration: BoxDecoration(
                               color: isDoneOrActive
-                                  ? (isLightSlide4 ? Colors.black87 : Colors.white)
-                                  : (isLightSlide4
-                                      ? Colors.black.withOpacity(0.18)
-                                      : Colors.white.withOpacity(0.28)),
+                                  ? PinterestTheme.primary
+                                  : (isSlide1
+                                      ? Colors.white.withOpacity(0.35)
+                                      : hairline),
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -198,22 +188,30 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                           decoration: BoxDecoration(
-                            color: isLightSlide4
-                                ? Colors.black.withOpacity(0.06)
-                                : Colors.black.withOpacity(0.35),
-                            borderRadius: BorderRadius.circular(99),
+                            color: isSlide1
+                                ? Colors.black.withOpacity(0.55)
+                                : PinterestTheme.getSurfaceCard(context),
+                            borderRadius: BorderRadius.circular(PinterestTheme.radiusFull),
+                            border: Border.all(
+                              color: isSlide1
+                                  ? Colors.white.withOpacity(0.18)
+                                  : PinterestTheme.getHairlineSoft(context),
+                            ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Image.asset('assets/logo.png', width: 16, height: 16),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: Image.asset('assets/logo.png', width: 16, height: 16),
+                              ),
                               const SizedBox(width: 6),
                               Text(
                                 'What’s New',
                                 style: GoogleFonts.inter(
-                                  color: inkColor,
+                                  color: isSlide1 ? Colors.white : inkColor,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -226,17 +224,23 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             onTap: _completeOnboarding,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 6),
+                                  horizontal: 13, vertical: 6),
                               decoration: BoxDecoration(
-                                color: isLightSlide4
-                                    ? Colors.black.withOpacity(0.06)
-                                    : Colors.black.withOpacity(0.35),
-                                borderRadius: BorderRadius.circular(99),
+                                color: isSlide1
+                                    ? Colors.black.withOpacity(0.55)
+                                    : PinterestTheme.getSurfaceCard(context),
+                                borderRadius:
+                                    BorderRadius.circular(PinterestTheme.radiusFull),
+                                border: Border.all(
+                                  color: isSlide1
+                                      ? Colors.white.withOpacity(0.18)
+                                      : PinterestTheme.getHairlineSoft(context),
+                                ),
                               ),
                               child: Text(
                                 widget.isReviewMode ? 'Close' : 'Skip',
                                 style: GoogleFonts.inter(
-                                  color: inkColor,
+                                  color: isSlide1 ? Colors.white : inkColor,
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -250,29 +254,23 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ),
             ),
 
-            // Bottom Tactile Action Bar
+            // Bottom Tactile Action Bar matching DESIGN.md (Pinterest Red CTA + Secondary Back)
             Positioned(
               left: 20,
               right: 20,
-              bottom: MediaQuery.of(context).padding.bottom + 20,
+              bottom: MediaQuery.of(context).padding.bottom + 18,
               child: Row(
                 children: [
                   if (_currentPage > 0) ...[
                     BouncyTap(
                       onTap: _prevPage,
                       child: Container(
-                        width: 54,
-                        height: 54,
+                        width: 52,
+                        height: 52,
                         decoration: BoxDecoration(
-                          color: isLightSlide4
-                              ? Colors.black.withOpacity(0.08)
-                              : Colors.white.withOpacity(0.14),
+                          color: secondaryBg,
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isLightSlide4
-                                ? Colors.black.withOpacity(0.08)
-                                : Colors.white.withOpacity(0.18),
-                          ),
+                          border: Border.all(color: hairline),
                         ),
                         child: Icon(
                           Icons.arrow_back_rounded,
@@ -287,17 +285,16 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     child: BouncyTap(
                       enableHaptic: false,
                       onTap: _nextPage,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 240),
-                        height: 54,
+                      child: Container(
+                        height: 52,
                         decoration: BoxDecoration(
-                          color: isLightSlide4 ? const Color(0xFF141416) : Colors.white,
+                          color: PinterestTheme.primary,
                           borderRadius:
                               BorderRadius.circular(PinterestTheme.radiusFull),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.28),
-                              blurRadius: 18,
+                              color: PinterestTheme.primary.withOpacity(0.32),
+                              blurRadius: 16,
                               offset: const Offset(0, 6),
                             ),
                           ],
@@ -310,10 +307,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                     ? (widget.isReviewMode ? 'Done' : "Let's Go")
                                     : 'Continue',
                             style: GoogleFonts.inter(
-                              color: isLightSlide4 ? Colors.white : const Color(0xFF0E0E10),
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.2,
+                              color: Colors.white,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.1,
                             ),
                           ),
                         ),
@@ -330,9 +327,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   // ===========================================================================
-  // SLIDE 1: 3-Column Opposing Vertical Wallpaper Waterfall (PhoneWalls style)
+  // SLIDE 1: 3-Column Opposing Vertical Wallpaper Waterfall + DESIGN.md Scrim
   // ===========================================================================
-  Widget _buildSlide1Waterfall() {
+  Widget _buildSlide1Waterfall(BuildContext context) {
+    final surfaceSoft = PinterestTheme.getSurfaceSoft(context);
+    final inkColor = PinterestTheme.getInk(context);
+    final muteColor = PinterestTheme.getMute(context);
+
     final col1 = [_wallpapers[0], _wallpapers[1], _wallpapers[2], _wallpapers[3]];
     final col2 = [_wallpapers[4], _wallpapers[5], _wallpapers[6], _wallpapers[7]];
     final col3 = [_wallpapers[2], _wallpapers[7], _wallpapers[0], _wallpapers[4]];
@@ -340,9 +341,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     return Stack(
       fit: StackFit.expand,
       children: [
-        // 3 opposing scrolling columns
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
             children: [
               Expanded(
@@ -375,65 +375,64 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
         ),
 
-        // Smooth top + deep bottom scrim
+        // Smooth fade into DESIGN.md surfaceSoft
         Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.black.withOpacity(0.45),
+                Colors.black.withOpacity(0.32),
                 Colors.transparent,
-                Colors.black.withOpacity(0.55),
-                const Color(0xFF090A0D),
+                surfaceSoft.withOpacity(0.86),
+                surfaceSoft,
               ],
-              stops: const [0.0, 0.22, 0.58, 0.86],
+              stops: const [0.0, 0.24, 0.62, 0.80],
             ),
           ),
         ),
 
-        // Copy above CTA
         Positioned(
           left: 24,
           right: 24,
-          bottom: MediaQuery.of(context).padding.bottom + 98,
+          bottom: MediaQuery.of(context).padding.bottom + 88,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: PinterestTheme.primary.withOpacity(0.9),
-                  borderRadius: BorderRadius.circular(99),
+                  color: PinterestTheme.primary,
+                  borderRadius: BorderRadius.circular(PinterestTheme.radiusFull),
                 ),
                 child: Text(
                   'NEW DESIGN UPDATE',
                   style: GoogleFonts.inter(
                     color: Colors.white,
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.7,
                   ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Wallpapers for\nyour aesthetic.',
-                style: GoogleFonts.inter(
-                  color: Colors.white,
-                  fontSize: 34,
-                  fontWeight: FontWeight.w800,
-                  height: 1.08,
-                  letterSpacing: -1.0,
                 ),
               ),
               const SizedBox(height: 10),
               Text(
-                'Auto-synced from your Pinterest boards or ready-made curated packs—with silky motion and tactile haptics.',
+                'Wallpapers for\nyour aesthetic.',
                 style: GoogleFonts.inter(
-                  color: Colors.white70,
+                  color: inkColor,
+                  fontSize: 32,
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                  letterSpacing: -1.0,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Auto-synced from your Pinterest boards or curated starter packs—with silky motion and tactile haptics.',
+                style: GoogleFonts.inter(
+                  color: muteColor,
                   fontSize: 14,
-                  height: 1.45,
+                  height: 1.42,
                 ),
               ),
             ],
@@ -444,305 +443,341 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   // ===========================================================================
-  // SLIDE 2: Side-Gliding Peek Carousel & Floating Nav Bar Showcase
+  // SLIDE 2: Full-Height Peek Carousel & Floating Nav Bar (Zero Dead Space)
   // ===========================================================================
-  Widget _buildSlide2PeekAndNav() {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(0.0, -0.25),
-          radius: 1.1,
-          colors: [Color(0xFF28131A), Color(0xFF0B0C10)],
-        ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 60, 24, 94),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Side-animated floating carousel + side pills filling upper area naturally
-              Expanded(
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: SizedBox(
-                      width: MediaQuery.of(context).size.width - 48,
-                      child: AnimatedBuilder(
-                        animation: _sideFloatController,
-                        builder: (context, _) {
-                          final t = _sideFloatController.value;
-                          final slideX = math.sin(t * math.pi) * 14.0 - 7.0;
-                          final pillSlideLeft = -10.0 + (t * 14.0);
-                          final pillSlideRight = 10.0 - (t * 14.0);
+  Widget _buildSlide2PeekAndNav(BuildContext context) {
+    final inkColor = PinterestTheme.getInk(context);
+    final muteColor = PinterestTheme.getMute(context);
+    final surfaceCard = PinterestTheme.getSurfaceCard(context);
+    final hairlineSoft = PinterestTheme.getHairlineSoft(context);
 
-                          return Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              SizedBox(
-                                height: 280,
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    Transform.translate(
-                                      offset: Offset(-136 + slideX * 0.6, 14),
-                                      child: Transform.scale(
-                                        scale: 0.85,
-                                        child: _miniShowcaseCard(_wallpapers[1]),
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 62, 0, 86),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final availH = constraints.maxHeight;
+                  final availW = constraints.maxWidth;
+                  final carouselH = (availH - 76).clamp(250.0, 420.0);
+                  final centerW = (carouselH * 0.66).clamp(185.0, availW * 0.60);
+                  final sideW = centerW * 0.84;
+                  final sideH = carouselH * 0.86;
+                  final sideOffsetX = centerW * 0.86;
+
+                  return AnimatedBuilder(
+                    animation: _sideFloatController,
+                    builder: (context, _) {
+                      final t = _sideFloatController.value;
+                      final slideX = math.sin(t * math.pi) * 14.0 - 7.0;
+                      final pillSlideLeft = -8.0 + (t * 14.0);
+                      final pillSlideRight = 8.0 - (t * 14.0);
+
+                      return Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: availW,
+                            height: carouselH,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                // Left Peeking Neighbor
+                                Transform.translate(
+                                  offset: Offset(-sideOffsetX + slideX * 0.55, 8),
+                                  child: _miniShowcaseCard(
+                                    context,
+                                    _wallpapers[1],
+                                    sideW,
+                                    sideH,
+                                  ),
+                                ),
+                                // Right Peeking Neighbor
+                                Transform.translate(
+                                  offset: Offset(sideOffsetX + slideX * 0.55, 8),
+                                  child: _miniShowcaseCard(
+                                    context,
+                                    _wallpapers[2],
+                                    sideW,
+                                    sideH,
+                                  ),
+                                ),
+                                // Center Focused Card
+                                Transform.translate(
+                                  offset: Offset(slideX, 0),
+                                  child: Container(
+                                    width: centerW,
+                                    height: carouselH - 8,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(24),
+                                      border: Border.all(
+                                        color: PinterestTheme.primary,
+                                        width: 2,
                                       ),
-                                    ),
-                                    Transform.translate(
-                                      offset: Offset(136 + slideX * 0.6, 14),
-                                      child: Transform.scale(
-                                        scale: 0.85,
-                                        child: _miniShowcaseCard(_wallpapers[2]),
-                                      ),
-                                    ),
-                                    Transform.translate(
-                                      offset: Offset(slideX, 0),
-                                      child: Container(
-                                        width: 190,
-                                        height: 268,
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(26),
-                                          border: Border.all(
-                                            color: PinterestTheme.primary,
-                                            width: 2,
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: PinterestTheme.primary
-                                                  .withOpacity(0.35),
-                                              blurRadius: 28,
-                                              offset: const Offset(0, 12),
-                                            ),
-                                          ],
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withOpacity(
+                                              PinterestTheme.isDark(context)
+                                                  ? 0.45
+                                                  : 0.16),
+                                          blurRadius: 24,
+                                          offset: const Offset(0, 10),
                                         ),
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(24),
-                                          child: Image.asset(
-                                            _wallpapers[0],
-                                            fit: BoxFit.cover,
-                                          ),
-                                        ),
+                                      ],
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(22),
+                                      child: Image.asset(
+                                        _wallpapers[0],
+                                        fit: BoxFit.cover,
                                       ),
                                     ),
-                                    // Floating side badge (left)
-                                    Positioned(
-                                      left: 4 + pillSlideLeft,
-                                      top: 26,
-                                      child: _floatingGlassBadge(
-                                        Icons.swipe_rounded,
-                                        'Peek Carousel',
-                                        PinterestTheme.primary,
-                                      ),
-                                    ),
-                                    // Floating side badge (right)
-                                    Positioned(
-                                      right: 4 + pillSlideRight,
-                                      bottom: 34,
-                                      child: _floatingGlassBadge(
-                                        Icons.vibration_rounded,
-                                        'Pop Haptics',
-                                        const Color(0xFF10B981),
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 18),
-                              // Animated mini Floating Pill Nav Bar
-                              Container(
-                                margin: const EdgeInsets.symmetric(horizontal: 6),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.08),
-                                  borderRadius: BorderRadius.circular(99),
-                                  border: Border.all(
-                                      color: Colors.white.withOpacity(0.14)),
+                                // Floating side badges
+                                Positioned(
+                                  left: 20 + pillSlideLeft,
+                                  top: carouselH * 0.12,
+                                  child: _floatingGlassBadge(
+                                    context,
+                                    Icons.swipe_rounded,
+                                    'Peek Carousel',
+                                    PinterestTheme.primary,
+                                  ),
                                 ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceAround,
-                                  children: [
-                                    _miniNavPill(Icons.explore_rounded, 'Explore',
-                                        t < 0.33),
-                                    _miniNavPill(Icons.grid_view_rounded,
-                                        'Gallery', t >= 0.33 && t < 0.66),
-                                    _miniNavPill(Icons.layers_rounded, 'Boards',
-                                        t >= 0.66),
-                                    _miniNavPill(
-                                        Icons.tune_rounded, 'Settings', false),
-                                  ],
+                                Positioned(
+                                  right: 20 + pillSlideRight,
+                                  bottom: carouselH * 0.12,
+                                  child: _floatingGlassBadge(
+                                    context,
+                                    Icons.vibration_rounded,
+                                    'Pop Haptics',
+                                    PinterestTheme.primary,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          // Mini Floating Pill Nav Bar matching DESIGN.md
+                          Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 24),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: surfaceCard,
+                              borderRadius:
+                                  BorderRadius.circular(PinterestTheme.radiusFull),
+                              border: Border.all(color: hairlineSoft),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              children: [
+                                _miniNavPill(context, Icons.explore_rounded,
+                                    'Explore', t < 0.33),
+                                _miniNavPill(context, Icons.grid_view_rounded,
+                                    'Gallery', t >= 0.33 && t < 0.66),
+                                _miniNavPill(context, Icons.layers_rounded,
+                                    'Boards', t >= 0.66),
+                                _miniNavPill(context, Icons.tune_rounded,
+                                    'Settings', false),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Peek, swipe,\nand navigate fast.',
+                    style: GoogleFonts.inter(
+                      color: inkColor,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      height: 1.12,
+                      letterSpacing: -0.9,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Browse your active wallpaper in a side-peeking carousel, filter unseen pins, and jump to Gallery, Boards, or Settings from one floating pill bar.',
+                    style: GoogleFonts.inter(
+                      color: muteColor,
+                      fontSize: 13.5,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              Text(
-                'Peek, swipe,\nand navigate fast.',
-                style: GoogleFonts.inter(
-                  color: Colors.white,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  height: 1.08,
-                  letterSpacing: -0.9,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Browse your active wallpaper in a side-peeking carousel, filter unseen pins, and jump to Gallery, Boards, or Settings from the floating pill bar.',
-                style: GoogleFonts.inter(
-                  color: Colors.white70,
-                  fontSize: 13.5,
-                  height: 1.42,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   // ===========================================================================
-  // SLIDE 3: Preselected Starter Boards & Auto-Rotation
+  // SLIDE 3: Full-Height Fanned Starter Boards & Auto-Rotation (Zero Dead Space)
   // ===========================================================================
-  Widget _buildSlide3StarterBoards() {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(0.2, -0.3),
-          radius: 1.1,
-          colors: [Color(0xFF132238), Color(0xFF090B10)],
-        ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 60, 24, 94),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: SizedBox(
-                      width: MediaQuery.of(context).size.width - 48,
-                      child: AnimatedBuilder(
-                        animation: _sideFloatController,
-                        builder: (context, _) {
-                          final t = _sideFloatController.value;
-                          final fanOffset = math.sin(t * math.pi) * 10.0;
+  Widget _buildSlide3StarterBoards(BuildContext context) {
+    final inkColor = PinterestTheme.getInk(context);
+    final muteColor = PinterestTheme.getMute(context);
+    final surfaceCard = PinterestTheme.getSurfaceCard(context);
+    final hairlineSoft = PinterestTheme.getHairlineSoft(context);
 
-                          return Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              SizedBox(
-                                height: 280,
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    Transform.translate(
-                                      offset: Offset(-86 - fanOffset, 16),
-                                      child: Transform.rotate(
-                                        angle: -0.14,
-                                        child: _starterDeckCard(
-                                          'AMOLED Void',
-                                          'AMOLED',
-                                          _wallpapers[2],
-                                        ),
-                                      ),
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 62, 20, 86),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final availH = constraints.maxHeight;
+                  final availW = constraints.maxWidth;
+                  final deckH = (availH - 68).clamp(250.0, 415.0);
+                  final cardH = (deckH - 22).clamp(225.0, 380.0);
+                  final cardW = (cardH * 0.62).clamp(150.0, availW * 0.56);
+                  final spreadX = (availW * 0.24).clamp(74.0, 112.0);
+
+                  return AnimatedBuilder(
+                    animation: _sideFloatController,
+                    builder: (context, _) {
+                      final t = _sideFloatController.value;
+                      final fanOffset = math.sin(t * math.pi) * 10.0;
+
+                      return Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: availW,
+                            height: deckH,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Transform.translate(
+                                  offset: Offset(-spreadX - fanOffset, 16),
+                                  child: Transform.rotate(
+                                    angle: -0.12,
+                                    child: _starterDeckCard(
+                                      context,
+                                      'AMOLED Void',
+                                      'AMOLED',
+                                      _wallpapers[2],
+                                      width: cardW * 0.90,
+                                      height: cardH * 0.92,
+                                      topLabel: true,
                                     ),
-                                    Transform.translate(
-                                      offset: Offset(86 + fanOffset, 16),
-                                      child: Transform.rotate(
-                                        angle: 0.14,
-                                        child: _starterDeckCard(
-                                          'Alpine 4K',
-                                          'Nature',
-                                          _wallpapers[1],
-                                        ),
-                                      ),
-                                    ),
-                                    Transform.translate(
-                                      offset: Offset(0, -fanOffset * 0.6),
-                                      child: _starterDeckCard(
-                                        'Neon Streets',
-                                        'Curated',
-                                        _wallpapers[4],
-                                        highlight: true,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 18),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 9),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.08),
-                                  borderRadius: BorderRadius.circular(99),
-                                  border: Border.all(
-                                      color: Colors.white.withOpacity(0.14)),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.autorenew_rounded,
-                                        color: Color(0xFF38BDF8), size: 17),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      t < 0.5
-                                          ? 'Auto-Rotate: Every 6 Hours'
-                                          : 'Daily Sync: 8:00 AM',
-                                      style: GoogleFonts.inter(
-                                        color: Colors.white,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                Transform.translate(
+                                  offset: Offset(spreadX + fanOffset, 16),
+                                  child: Transform.rotate(
+                                    angle: 0.12,
+                                    child: _starterDeckCard(
+                                      context,
+                                      'Alpine 4K',
+                                      'Nature',
+                                      _wallpapers[1],
+                                      width: cardW * 0.90,
+                                      height: cardH * 0.92,
+                                      topLabel: true,
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
+                                Transform.translate(
+                                  offset: Offset(0, -fanOffset * 0.5),
+                                  child: _starterDeckCard(
+                                    context,
+                                    'Neon Streets',
+                                    'Curated',
+                                    _wallpapers[0],
+                                    width: cardW,
+                                    height: cardH,
+                                    highlight: true,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: surfaceCard,
+                              borderRadius:
+                                  BorderRadius.circular(PinterestTheme.radiusFull),
+                              border: Border.all(color: hairlineSoft),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.autorenew_rounded,
+                                    color: PinterestTheme.primary, size: 17),
+                                const SizedBox(width: 8),
+                                Text(
+                                  t < 0.5
+                                      ? 'Auto-Rotate: Every 6 Hours'
+                                      : 'Daily Sync: 8:00 AM',
+                                  style: GoogleFonts.inter(
+                                    color: inkColor,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'No boards yet?\nStart in one tap.',
+                    style: GoogleFonts.inter(
+                      color: inkColor,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      height: 1.12,
+                      letterSpacing: -0.9,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Brand-new Pinterest account? Pick any preselected Starter Board from our database and enjoy automatic wallpaper rotation right away.',
+                    style: GoogleFonts.inter(
+                      color: muteColor,
+                      fontSize: 13.5,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              Text(
-                'No boards yet?\nStart in one tap.',
-                style: GoogleFonts.inter(
-                  color: Colors.white,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  height: 1.08,
-                  letterSpacing: -0.9,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Brand-new Pinterest account? Pick any preselected Starter Board from our database and enjoy automatic wallpaper rotation right away.',
-                style: GoogleFonts.inter(
-                  color: Colors.white70,
-                  fontSize: 13.5,
-                  height: 1.42,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -751,32 +786,26 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   // ===========================================================================
   // SLIDE 4: "Make it yours." Live Interactive Light / Dark / AMOLED Switcher
   // ===========================================================================
-  Widget _buildSlide4MakeItYours(
-    Color bgColor,
-    Color inkColor,
-    Color muteColor,
-  ) {
-    final isLight = _selectedTheme == 'light';
-    final isAmoled = _selectedTheme == 'amoled';
+  Widget _buildSlide4MakeItYours(BuildContext context) {
+    final isDark = PinterestTheme.isDark(context);
+    final isAmoled = PinterestTheme.isAmoled(context);
+    final inkColor = PinterestTheme.getInk(context);
+    final muteColor = PinterestTheme.getMute(context);
+    final cardBg = PinterestTheme.getCanvas(context);
+    final chipBg = PinterestTheme.getSurfaceCard(context);
+    final hairlineSoft = PinterestTheme.getHairlineSoft(context);
 
-    final cardBg = isLight
-        ? Colors.white
-        : isAmoled
-            ? const Color(0xFF0E0E10)
-            : const Color(0xFF1E1F24);
-    final chipBg = isLight
-        ? const Color(0xFFEBEBE6)
-        : isAmoled
-            ? const Color(0xFF1A1A1E)
-            : const Color(0xFF2B2C33);
+    final activeToggleValue = _selectedTheme == 'system'
+        ? (isAmoled ? 'amoled' : isDark ? 'dark' : 'light')
+        : _selectedTheme;
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 62, 20, 96),
+        padding: const EdgeInsets.fromLTRB(20, 62, 20, 88),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Live Interactive Mini App Preview
+            // Live Interactive Mini App Preview matching DESIGN.md
             Expanded(
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 280),
@@ -784,14 +813,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 decoration: BoxDecoration(
                   color: cardBg,
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: isLight
-                        ? Colors.black.withOpacity(0.08)
-                        : Colors.white.withOpacity(0.1),
-                  ),
+                  border: Border.all(color: hairlineSoft),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(isLight ? 0.08 : 0.45),
+                      color: Colors.black.withOpacity(isDark ? 0.45 : 0.08),
                       blurRadius: 24,
                       offset: const Offset(0, 10),
                     ),
@@ -808,6 +833,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             style: GoogleFonts.inter(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
                             ),
                             children: [
                               TextSpan(
@@ -847,7 +873,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             child: _miniPreviewTile(
                               _wallpapers[3],
                               'Anime Sky',
-                              inkColor,
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -855,7 +880,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             child: _miniPreviewTile(
                               _wallpapers[1],
                               'Alpine Dawn',
-                              inkColor,
                             ),
                           ),
                         ],
@@ -865,13 +889,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 ),
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 18),
 
             Text(
               'Make it yours.',
               style: GoogleFonts.inter(
                 color: inkColor,
-                fontSize: 30,
+                fontSize: 28,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.8,
               ),
@@ -885,21 +909,21 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 height: 1.4,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
             // 3-Way Interactive Theme Pill Toggle
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 260),
+            Container(
               padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
                 color: chipBg,
-                borderRadius: BorderRadius.circular(99),
+                borderRadius: BorderRadius.circular(PinterestTheme.radiusFull),
+                border: Border.all(color: hairlineSoft),
               ),
               child: Row(
                 children: [
-                  _themeChoicePill('light', 'Light', isLight),
-                  _themeChoicePill('dark', 'Dark', isLight),
-                  _themeChoicePill('amoled', 'AMOLED', isLight),
+                  _themeChoicePill(context, 'light', 'Light', activeToggleValue),
+                  _themeChoicePill(context, 'dark', 'Dark', activeToggleValue),
+                  _themeChoicePill(context, 'amoled', 'AMOLED', activeToggleValue),
                 ],
               ),
             ),
@@ -909,21 +933,24 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  Widget _themeChoicePill(String mode, String label, bool isLightCanvas) {
-    final isSelected = _selectedTheme == mode;
+  Widget _themeChoicePill(
+    BuildContext context,
+    String mode,
+    String label,
+    String activeValue,
+  ) {
+    final isSelected = activeValue == mode;
+    final isDark = PinterestTheme.isDark(context);
+
     final pillFill = isSelected
-        ? (mode == 'light'
-            ? Colors.white
-            : mode == 'amoled'
-                ? Colors.black
-                : const Color(0xFF2E3038))
+        ? PinterestTheme.getCanvas(context)
         : Colors.transparent;
 
     final dotColor = mode == 'light'
-        ? Colors.amber
+        ? const Color(0xFFF59E0B)
         : mode == 'dark'
-            ? const Color(0xFF818CF8)
-            : Colors.black;
+            ? const Color(0xFF4F46E5)
+            : const Color(0xFF000000);
 
     return Expanded(
       child: BouncyTap(
@@ -931,25 +958,28 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         onTap: () => _applyLiveTheme(mode),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
-          height: 44,
+          height: 42,
           decoration: BoxDecoration(
             color: pillFill,
-            borderRadius: BorderRadius.circular(99),
-            border: isSelected && mode == 'amoled'
-                ? Border.all(color: Colors.white24)
+            borderRadius: BorderRadius.circular(PinterestTheme.radiusFull),
+            border: isSelected
+                ? Border.all(
+                    color: PinterestTheme.primary.withOpacity(0.65),
+                    width: 1.2,
+                  )
                 : null,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 12,
-                height: 12,
+                width: 11,
+                height: 11,
                 decoration: BoxDecoration(
                   color: dotColor,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isLightCanvas ? Colors.black26 : Colors.white38,
+                    color: isDark ? Colors.white38 : Colors.black26,
                   ),
                 ),
               ),
@@ -958,8 +988,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 label,
                 style: GoogleFonts.inter(
                   color: isSelected
-                      ? (mode == 'light' ? Colors.black : Colors.white)
-                      : (isLightCanvas ? Colors.black54 : Colors.white70),
+                      ? PinterestTheme.getInk(context)
+                      : PinterestTheme.getMute(context),
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -971,37 +1001,45 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  Widget _miniShowcaseCard(String assetPath) {
+  Widget _miniShowcaseCard(
+    BuildContext context,
+    String assetPath,
+    double width,
+    double height,
+  ) {
     return Container(
-      width: 150,
-      height: 215,
+      width: width,
+      height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.16)),
+        border: Border.all(color: PinterestTheme.getHairline(context)),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(19),
         child: Opacity(
-          opacity: 0.72,
+          opacity: PinterestTheme.isDark(context) ? 0.72 : 0.85,
           child: Image.asset(assetPath, fit: BoxFit.cover),
         ),
       ),
     );
   }
 
-  Widget _floatingGlassBadge(IconData icon, String label, Color accent) {
+  Widget _floatingGlassBadge(
+    BuildContext context,
+    IconData icon,
+    String label,
+    Color accent,
+  ) {
+    final isDark = PinterestTheme.isDark(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.68),
-        borderRadius: BorderRadius.circular(99),
+        color: isDark
+            ? Colors.black.withOpacity(0.75)
+            : Colors.white.withOpacity(0.94),
+        borderRadius: BorderRadius.circular(PinterestTheme.radiusFull),
         border: Border.all(color: accent.withOpacity(0.55)),
-        boxShadow: [
-          BoxShadow(
-            color: accent.withOpacity(0.25),
-            blurRadius: 12,
-          ),
-        ],
+        boxShadow: PinterestTheme.overlayShadow,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1011,7 +1049,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           Text(
             label,
             style: GoogleFonts.inter(
-              color: Colors.white,
+              color: PinterestTheme.getInk(context),
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
@@ -1021,13 +1059,18 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  Widget _miniNavPill(IconData icon, String label, bool active) {
+  Widget _miniNavPill(
+    BuildContext context,
+    IconData icon,
+    String label,
+    bool active,
+  ) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 240),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: active ? PinterestTheme.primary.withOpacity(0.25) : Colors.transparent,
-        borderRadius: BorderRadius.circular(99),
+        color: active ? PinterestTheme.primary.withOpacity(0.14) : Colors.transparent,
+        borderRadius: BorderRadius.circular(PinterestTheme.radiusFull),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1035,14 +1078,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           Icon(
             icon,
             size: 16,
-            color: active ? const Color(0xFFFF6B7E) : Colors.white54,
+            color: active ? PinterestTheme.primary : PinterestTheme.getMute(context),
           ),
           if (active) ...[
             const SizedBox(width: 4),
             Text(
               label,
               style: GoogleFonts.inter(
-                color: Colors.white,
+                color: PinterestTheme.primary,
                 fontSize: 10.5,
                 fontWeight: FontWeight.w700,
               ),
@@ -1054,23 +1097,30 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   Widget _starterDeckCard(
+    BuildContext context,
     String title,
     String tag,
     String assetPath, {
+    required double width,
+    required double height,
     bool highlight = false,
+    bool topLabel = false,
   }) {
     return Container(
-      width: 158,
-      height: 225,
+      width: width,
+      height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: highlight ? const Color(0xFF38BDF8) : Colors.white24,
+          color: highlight
+              ? PinterestTheme.primary
+              : PinterestTheme.getHairline(context),
           width: highlight ? 2 : 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.45),
+            color: Colors.black.withOpacity(
+                PinterestTheme.isDark(context) ? 0.45 : 0.16),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -1085,11 +1135,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
+                  begin: topLabel ? Alignment.bottomCenter : Alignment.topCenter,
+                  end: topLabel ? Alignment.topCenter : Alignment.bottomCenter,
                   colors: [
                     Colors.transparent,
-                    Colors.black.withOpacity(0.8),
+                    Colors.black.withOpacity(0.78),
                   ],
                 ),
               ),
@@ -1097,7 +1147,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             Positioned(
               left: 10,
               right: 10,
-              bottom: 10,
+              top: topLabel ? 10 : null,
+              bottom: topLabel ? null : 10,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1119,6 +1170,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   const SizedBox(height: 4),
                   Text(
                     title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
                       color: Colors.white,
                       fontSize: 13,
@@ -1161,7 +1214,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  Widget _miniPreviewTile(String asset, String title, Color ink) {
+  Widget _miniPreviewTile(String asset, String title) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Stack(
@@ -1228,7 +1281,6 @@ class _ScrollingColumn extends StatelessWidget {
     const double stride = itemHeight + itemGap;
     final double cycleHeight = images.length * stride;
 
-    // Duplicate list twice so looping wraps seamlessly with zero pop
     final doubled = [...images, ...images, ...images];
 
     return ClipRect(
