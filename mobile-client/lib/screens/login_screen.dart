@@ -24,6 +24,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   bool _isLoading = false;
+  bool _isAwaitingAuthRedirect = false;
   String _statusMessage = '';
 
   static const _deepLinkChannel = EventChannel('com.wallpapersync.app/auth_deep_link');
@@ -47,8 +48,20 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      // Whenever the app resumes from the browser/custom tab, check for token
-      _checkPendingToken();
+      // Whenever the app resumes from the browser/custom tab, check for token.
+      // If none arrived (e.g. user cancelled or backed out), re-enable the button.
+      _handleAppResumed();
+    }
+  }
+
+  Future<void> _handleAppResumed() async {
+    final foundToken = await _checkPendingToken();
+    if (!foundToken && _isAwaitingAuthRedirect && mounted) {
+      setState(() {
+        _isLoading = false;
+        _isAwaitingAuthRedirect = false;
+        _statusMessage = '';
+      });
     }
   }
 
@@ -69,13 +82,13 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     _checkPendingToken();
   }
 
-  Future<void> _checkPendingToken() async {
+  Future<bool> _checkPendingToken() async {
     try {
       final link = await _methodChannel.invokeMethod<String>('getLatestToken');
       if (link != null && link.isNotEmpty) {
         await _methodChannel.invokeMethod('clearLatestToken');
         _handleTokenLink(link);
-        return;
+        return true;
       }
     } catch (_) {}
 
@@ -86,8 +99,11 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       if (text != null && text.startsWith('eyJ') && text.split('.').length >= 3) {
         await Clipboard.setData(const ClipboardData(text: ''));
         _submitToken(text);
+        return true;
       }
     } catch (_) {}
+
+    return false;
   }
 
   void _handleTokenLink(String link) {
@@ -118,6 +134,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       _isLoading = true;
+      _isAwaitingAuthRedirect = false;
       _statusMessage = 'Connecting account...';
     });
 
@@ -156,6 +173,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   Future<void> _connectWithPinterest() async {
     setState(() {
       _isLoading = true;
+      _isAwaitingAuthRedirect = true;
       _statusMessage = 'Opening Pinterest...';
     });
 
@@ -175,10 +193,26 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       }
 
       if (!opened) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        try {
+          opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        } catch (_) {
+          opened = false;
+        }
       }
 
-      if (mounted) {
+      if (!opened) {
+        _showToast('Could not open a browser to connect with Pinterest.');
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _isAwaitingAuthRedirect = false;
+            _statusMessage = '';
+          });
+        }
+        return;
+      }
+
+      if (mounted && _isAwaitingAuthRedirect) {
         setState(() {
           _statusMessage = 'Authorize in browser to connect...';
         });
@@ -188,9 +222,19 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       if (mounted) {
         setState(() {
           _isLoading = false;
+          _isAwaitingAuthRedirect = false;
+          _statusMessage = '';
         });
       }
     }
+  }
+
+  void _cancelAuth() {
+    setState(() {
+      _isLoading = false;
+      _isAwaitingAuthRedirect = false;
+      _statusMessage = '';
+    });
   }
 
   void _showToast(String message) {
@@ -392,6 +436,20 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                           ),
                   ),
                 ),
+                if (_isLoading && _isAwaitingAuthRedirect) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _cancelAuth,
+                    child: Text(
+                      'Cancel',
+                      style: GoogleFonts.inter(
+                        color: muteColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
 
                 // Seamless explanation note

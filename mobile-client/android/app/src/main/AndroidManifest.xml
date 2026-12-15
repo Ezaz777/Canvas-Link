@@ -63,11 +63,14 @@
             android:value="2" />
     </application>
 
-    <!-- Required for tools:node attribute -->
+    <!-- Required for url_launcher (external browser & Chrome Custom Tabs) on Android 11+ -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
         </intent>
     </queries>
 </manifest>

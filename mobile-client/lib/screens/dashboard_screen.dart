@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../utils/haptics.dart';
 import '../utils/pinterest_theme.dart';
+import '../utils/url_utils.dart';
 import '../widgets/ad_banner_widget.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/premium_motion.dart';
@@ -328,9 +328,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 14),
                 BouncyTap(
-                  onTap: () => launchUrl(
+                  onTap: () => launchExternalUrl(
+                    context,
                     Uri.parse('https://www.pinterest.com'),
-                    mode: LaunchMode.externalApplication,
                   ),
                   child: Container(
                     height: 40,

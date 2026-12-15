@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../services/ad_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -8,6 +7,7 @@ import '../services/wallpaper_service.dart';
 import '../utils/haptics.dart';
 import '../utils/pinterest_theme.dart';
 import '../utils/settings.dart';
+import '../utils/url_utils.dart';
 import '../widgets/ad_banner_widget.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/pin_grid_card.dart';
@@ -345,9 +345,9 @@ class _BoardScreenState extends State<BoardScreen> {
                     width: double.infinity,
                     height: 44,
                     child: ElevatedButton.icon(
-                      onPressed: () => launchUrl(
+                      onPressed: () => launchExternalUrl(
+                        context,
                         Uri.parse('https://www.pinterest.com'),
-                        mode: LaunchMode.externalApplication,
                       ),
                       icon: const Icon(Icons.open_in_new_rounded, size: 17),
                       label: const Text('Open Pinterest'),

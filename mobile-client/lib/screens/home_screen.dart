@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../services/ad_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -10,6 +9,7 @@ import '../utils/haptics.dart';
 import '../utils/image_utils.dart';
 import '../utils/pinterest_theme.dart';
 import '../utils/settings.dart';
+import '../utils/url_utils.dart';
 import '../widgets/ad_banner_widget.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/peek_wallpaper_carousel.dart';
@@ -1431,9 +1431,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               children: [
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: () => launchUrl(
+                    onPressed: () => launchExternalUrl(
+                      context,
                       Uri.parse('https://www.pinterest.com'),
-                      mode: LaunchMode.externalApplication,
                     ),
                     icon: const Icon(Icons.open_in_new_rounded, size: 16),
                     label: const Text('Open Pinterest'),
