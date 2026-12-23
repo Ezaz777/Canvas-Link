@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/wallpaper_service.dart';
 import '../utils/haptics.dart';
+import '../utils/local_catalog.dart';
 import '../utils/pinterest_theme.dart';
 import '../utils/settings.dart';
 import '../utils/url_utils.dart';
@@ -68,6 +69,28 @@ class _BoardScreenState extends State<BoardScreen> {
 
     try {
       final token = await AuthService.getToken();
+
+      // Starter-pack (guest) mode: show bundled wallpapers, no network.
+      if (token == null && await AuthService.isGuest()) {
+        final activeId = await Settings.getActivePinId();
+        final target = await Settings.getScreenTarget();
+        final pins = LocalCatalog.pins();
+        for (final p in pins) {
+          p['is_flagged'] = p['id'] == activeId;
+        }
+        if (!mounted) return;
+        setState(() {
+          _pins = pins;
+          _isCuratedBoard = true;
+          _activePinId = activeId;
+          _screenTarget = target;
+          _isLoading = false;
+          _errorCode = null;
+          _errorMessage = null;
+        });
+        return;
+      }
+
       if (token == null) {
         throw Exception('Not authenticated');
       }
@@ -463,7 +486,8 @@ class _BoardScreenState extends State<BoardScreen> {
   void _openPinModal(Map<String, dynamic> pin) {
     final pinId = pin['id']?.toString() ?? '0';
     final isActive = _activePinId != null && pinId == _activePinId;
-    final canDelete = !_isCuratedBoard && !pinId.startsWith('cp_');
+    final isLocal = LocalCatalog.isLocalImage(pin['image_url'] as String?);
+    final canDelete = !_isCuratedBoard && !isLocal && !pinId.startsWith('cp_');
 
     showWallpaperPreviewModal(
       context: context,

@@ -3,9 +3,11 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../utils/haptics.dart';
+import '../utils/local_catalog.dart';
 import '../utils/pinterest_theme.dart';
 import '../utils/url_utils.dart';
 import '../widgets/ad_banner_widget.dart';
+import '../widgets/app_image.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/premium_motion.dart';
 import 'login_screen.dart';
@@ -32,6 +34,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<dynamic> _personalBoards = [];
   List<dynamic> _curatedBoards = [];
   Map<String, dynamic> _selectedBoards = {};
+  bool _isGuest = false;
 
   @override
   void initState() {
@@ -55,6 +58,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     try {
       final token = await AuthService.getToken();
+      final guest = await AuthService.isGuest();
+
+      // Starter-pack (guest) mode: show the bundled pack, no network.
+      if (token == null && guest) {
+        if (!mounted) return;
+        setState(() {
+          _isGuest = true;
+          _personalBoards = [];
+          _curatedBoards = [LocalCatalog.starterBoard()];
+          _selectedBoards = {
+            'mobile': LocalCatalog.starterBoardId,
+            'desktop': null,
+            'fallback': null,
+          };
+          _isLoading = false;
+          _errorMessage = null;
+        });
+        return;
+      }
+
       if (token == null) {
         _logout();
         return;
@@ -85,7 +108,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     HapticEngine.confirm();
     try {
       final token = await AuthService.getToken();
-      if (token == null) return;
+      if (token == null) {
+        if (mounted) {
+          AppToast.show(
+            context,
+            message: boardId == LocalCatalog.starterBoardId
+                ? 'Starter pack is already active. Connect Pinterest to pick your own board.'
+                : 'Connect your Pinterest account to choose this board.',
+            type: AppToastType.info,
+            icon: Icons.link_rounded,
+            triggerHaptic: false,
+          );
+        }
+        return;
+      }
 
       final api = ApiService(token);
       await api.setBoard(boardId, deviceType);
@@ -281,6 +317,55 @@ class _DashboardScreenState extends State<DashboardScreen> {
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       padding: EdgeInsets.fromLTRB(16, 6, 16, bottomInset + 104),
       children: [
+        // Starter-pack (guest) banner: easy path to connect Pinterest
+        if (_isGuest) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(16),
+            decoration: PinterestTheme.cardDecoration(context: context, soft: true),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'You are using the Starter Pack',
+                  style: GoogleFonts.inter(
+                    color: PinterestTheme.getInk(context),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'The app works offline with bundled wallpapers. Connect Pinterest to sync your own boards.',
+                  style: GoogleFonts.inter(
+                    color: PinterestTheme.getMute(context),
+                    fontSize: 12.5,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 42,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      await AuthService.setGuestMode(false);
+                      if (!mounted) return;
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        (route) => false,
+                      );
+                    },
+                    icon: const Icon(Icons.link_rounded, size: 17),
+                    label: const Text('Connect Pinterest'),
+                    style: PinterestTheme.primaryButtonStyle(context: context, height: 42),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
         // Section 1: Personal Pinterest Boards
         _sectionHeader(
           context,
@@ -572,13 +657,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           padding: EdgeInsets.only(right: idx < 2 ? 6 : 0),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(12),
-                            child: Image.network(
-                              previews[idx],
+                            child: AppImage(
+                              url: previews[idx],
                               fit: BoxFit.cover,
-                              loadingBuilder: (c, child, prog) =>
-                                  prog == null ? child : const ShimmerBox(borderRadius: 0),
-                              errorBuilder: (_, __, ___) =>
-                                  const ShimmerBox(borderRadius: 0),
+                              cacheWidth: 400,
                             ),
                           ),
                         ),

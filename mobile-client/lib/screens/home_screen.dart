@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../services/wallpaper_service.dart';
 import '../utils/haptics.dart';
 import '../utils/image_utils.dart';
+import '../utils/local_catalog.dart';
 import '../utils/pinterest_theme.dart';
 import '../utils/settings.dart';
 import '../utils/url_utils.dart';
@@ -66,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   TimeOfDay _dailySyncTime = const TimeOfDay(hour: 8, minute: 0);
   String _screenTarget = 'both';
   bool _isCuratedBoard = false;
+  bool _isGuest = false;
 
   List<Map<String, dynamic>> _pins = [];
   List<Map<String, dynamic>> _starterBoards = [];
@@ -116,6 +118,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   Future<void> _ensureBackgroundWorkerAndAutoSync() async {
     try {
+      // Background sync needs a Pinterest account. Guests use bundled art only.
+      final guest = await AuthService.isGuest();
+      final token = await AuthService.getToken();
+      if (guest || token == null) return;
       await ImageUtils.getScreenResolution();
       await WallpaperWorker.registerPeriodicSync();
     } catch (e) {
@@ -145,7 +151,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _loadStarterBoardsForEmptyState(ApiService api) async {
-    if (_isLoadingStarterBoards) return;
+    if (_isGuest || _isLoadingStarterBoards) return;
     setState(() => _isLoadingStarterBoards = true);
     try {
       final data = await api.getBoards();
@@ -166,7 +172,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     HapticEngine.confirm();
     try {
       final token = await AuthService.getToken();
-      if (token == null) return;
+      if (token == null) {
+        if (mounted) setState(() => _selectingStarterBoardId = null);
+        return;
+      }
       final api = ApiService(token);
       await api.setBoard(boardId, 'mobile');
       if (!mounted) return;
@@ -201,6 +210,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     });
 
     try {
+      // Starter-pack (guest) mode: use bundled wallpapers, no network at all.
+      if (await AuthService.isGuest()) {
+        await _loadLocalStarterPack();
+        return;
+      }
+
       final token = await AuthService.getToken();
       if (token == null) {
         _logout();
@@ -328,6 +343,52 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     }
   }
 
+  /// Load the 8 wallpapers bundled in the app. Used when no account is linked.
+  Future<void> _loadLocalStarterPack() async {
+    final pins = LocalCatalog.pins();
+    final savedPinId = await Settings.getActivePinId();
+    final savedImageUrl = await Settings.getActiveImageUrl();
+
+    int activeIdx = 0;
+    final found = pins.indexWhere((p) =>
+        p['id'] == savedPinId || p['image_url'] == savedImageUrl);
+    if (found != -1) activeIdx = found;
+
+    for (final p in pins) {
+      p['is_flagged'] = p['id'] == pins[activeIdx]['id'];
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _isGuest = true;
+      _isCuratedBoard = true;
+      _pins = pins;
+      _totalPins = pins.length;
+      _flaggedCount = 1;
+      _unflaggedCount = pins.length - 1;
+      _isUnflaggedCycle = false;
+      _currentPinId = pins[activeIdx]['id'] as String?;
+      _currentImageUrl = pins[activeIdx]['image_url'] as String?;
+      _currentDate = null;
+      _activeWallpaperIndex = activeIdx;
+      _currentIndex = activeIdx;
+      _isLoadingPreview = false;
+      _errorMessage = null;
+      _errorCode = null;
+    });
+
+    widget.onNeedsBoardChanged?.call(false);
+
+    if (_pageController.hasClients) {
+      _pageController.jumpToPage(activeIdx);
+    } else {
+      _pageController = PageController(
+        viewportFraction: 0.76,
+        initialPage: activeIdx,
+      );
+    }
+  }
+
   Future<void> _applyPinAsWallpaper(
     Map<String, dynamic> pin, {
     String? target,
@@ -366,6 +427,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           if (pinIdx != -1) {
             _pins[pinIdx]['is_flagged'] = true;
           }
+          _flaggedCount = _pins.where((p) => p['is_flagged'] == true).length;
+          _unflaggedCount = _pins.where((p) => p['is_flagged'] != true).length;
         });
 
         if (_pageController.hasClients &&
@@ -433,6 +496,32 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     HapticEngine.pop();
 
     try {
+      // Starter-pack mode: rotate locally, no account or network needed.
+      if (_isGuest) {
+        if (_pins.isEmpty) return;
+        final nextIdx = (_currentIndex + 1) % _pins.length;
+        final nextPin = _pins[nextIdx];
+        setState(() => _currentIndex = nextIdx);
+        if (_pageController.hasClients) {
+          _pageController.animateToPage(
+            nextIdx,
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeOutCubic,
+          );
+        }
+        await _applyPinAsWallpaper(nextPin, notify: false);
+        if (!mounted) return;
+        HapticEngine.successBurst();
+        _burstAnimController.forward(from: 0.0);
+        AppToast.show(
+          context,
+          message: 'Starter wallpaper applied!',
+          icon: Icons.autorenew_rounded,
+          triggerHaptic: false,
+        );
+        return;
+      }
+
       await WallpaperService.syncWallpaper(target: _screenTarget);
       if (!mounted) return;
 

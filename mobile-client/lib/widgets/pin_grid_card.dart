@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/pinterest_theme.dart';
+import 'app_image.dart';
 import 'premium_motion.dart';
 
 /// Tactile 2-column rounded wallpaper card inspired by Backdrops & Pinterest.
@@ -55,44 +56,12 @@ class PinGridCard extends StatelessWidget {
               children: [
                 Hero(
                   tag: 'pin_${heroPrefix}_$pinId',
-                  child: imageUrl == null
-                      ? const Center(
-                          child: Icon(Icons.broken_image_rounded,
-                              color: PinterestTheme.mute),
-                        )
-                      : Image.network(
-                          imageUrl,
-                          headers: const {
-                            'User-Agent':
-                                'Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36'
-                          },
-                          fit: BoxFit.cover,
-                          loadingBuilder: (ctx, child, progress) {
-                            if (progress == null) return child;
-                            return const ShimmerBox(borderRadius: 0);
-                          },
-                          errorBuilder: (ctx, err, stack) {
-                            if (fallbackUrl != null &&
-                                fallbackUrl != imageUrl) {
-                              return Image.network(
-                                fallbackUrl,
-                                headers: const {
-                                  'User-Agent':
-                                      'Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36'
-                                },
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Center(
-                                  child: Icon(Icons.broken_image_rounded,
-                                      color: PinterestTheme.mute),
-                                ),
-                              );
-                            }
-                            return const Center(
-                              child: Icon(Icons.broken_image_rounded,
-                                  color: PinterestTheme.mute),
-                            );
-                          },
-                        ),
+                  child: AppImage(
+                    url: imageUrl,
+                    fallbackUrl: fallbackUrl,
+                    fit: BoxFit.cover,
+                    cacheWidth: 700,
+                  ),
                 ),
 
                 // Bottom frosted gradient footer (Backdrops card style)

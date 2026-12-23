@@ -22,6 +22,12 @@ CREATE INDEX IF NOT EXISTS idx_users_pinterest_user_id ON users(pinterest_user_i
 -- Index for Stripe webhook lookups
 CREATE INDEX IF NOT EXISTS idx_users_stripe_customer_id ON users(stripe_customer_id);
 
+-- Short-lived OAuth states (single-use, checked on /auth/callback)
+CREATE TABLE IF NOT EXISTS oauth_states (
+    state TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Board Wallpaper State & Priority Flagging Queue
 CREATE TABLE IF NOT EXISTS board_wallpaper_state (
     user_id TEXT NOT NULL,

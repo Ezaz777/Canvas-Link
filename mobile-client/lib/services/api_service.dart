@@ -1,13 +1,17 @@
 /// WallpaperSync — API Service
 /// Handles all HTTP communication with the Cloudflare Workers backend.
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../utils/settings.dart';
 
 class ApiService {
-  // TODO: Replace with your deployed Cloudflare Worker URL
   static const String baseUrl = 'https://wallpaper-sync-api.canvaslink.workers.dev';
+
+  /// Every request has a hard timeout so a dead network can never leave the
+  /// app stuck on a loading spinner.
+  static const Duration _requestTimeout = Duration(seconds: 12);
 
   final String? _token;
 
@@ -17,6 +21,17 @@ class ApiService {
         'Content-Type': 'application/json',
         if (_token != null) 'Authorization': 'Bearer $_token',
       };
+
+  Future<http.Response> _send(Future<http.Response> request) async {
+    try {
+      return await request.timeout(_requestTimeout);
+    } on TimeoutException {
+      throw ApiException(
+        'The connection timed out. Please check your internet connection and try again.',
+        408,
+      );
+    }
+  }
 
   /// Fetch wallpaper URL from the backend.
   /// Supports frequency and hour parameters for interval cycling.
@@ -29,14 +44,16 @@ class ApiService {
     // Transient retry loop (up to 2 attempts) to handle momentary network blips
     for (int attempt = 0; attempt < 2; attempt++) {
       try {
-        response = await http.get(Uri.parse(url), headers: _headers);
+        response = await _send(http.get(Uri.parse(url), headers: _headers));
         if (response.statusCode == 200 || response.statusCode == 401 || response.statusCode == 400 || response.statusCode == 404) {
           break;
         }
+      } on ApiException {
+        if (attempt == 1) rethrow;
       } catch (e) {
         if (attempt == 1) rethrow;
       }
-      await Future.delayed(const Duration(milliseconds: 600));
+      await Future.delayed(const Duration(milliseconds: 400));
     }
 
     if (response == null) {
@@ -70,11 +87,11 @@ class ApiService {
   /// Set or deactivate the user's Pinterest board ID.
   /// Pass null to deactivate the board for the specified device.
   Future<void> setBoard(String? boardId, [String deviceType = 'mobile']) async {
-    final response = await http.post(
+    final response = await _send(http.post(
       Uri.parse('$baseUrl/api/set-board'),
       headers: _headers,
       body: jsonEncode({'board_id': boardId, 'device_type': deviceType}),
-    );
+    ));
 
     if (response.statusCode != 200) {
       try {
@@ -96,10 +113,10 @@ class ApiService {
 
   /// Delete a pin from the user's Pinterest board.
   Future<void> deletePin(String pinId) async {
-    final response = await http.delete(
+    final response = await _send(http.delete(
       Uri.parse('$baseUrl/api/delete-pin/$pinId'),
       headers: _headers,
-    );
+    ));
 
     if (response.statusCode == 401) {
       throw UnauthorizedException('Session expired. Please log in again.');
@@ -121,10 +138,10 @@ class ApiService {
 
   /// Skip the current wallpaper and force the cycle forward.
   Future<void> skipWallpaper() async {
-    final response = await http.post(
+    final response = await _send(http.post(
       Uri.parse('$baseUrl/api/skip-wallpaper'),
       headers: _headers,
-    );
+    ));
 
     if (response.statusCode == 401) {
       throw UnauthorizedException('Session expired. Please log in again.');
@@ -154,7 +171,7 @@ class ApiService {
       final currentHour = hour ?? now.hour;
       final key = intervalKey ?? Settings.getIntervalKey(now, freq);
 
-      final response = await http.post(
+      final response = await _send(http.post(
         Uri.parse('$baseUrl/api/set-active-wallpaper'),
         headers: _headers,
         body: jsonEncode({
@@ -164,7 +181,7 @@ class ApiService {
           'hour': currentHour,
           'interval_key': key,
         }),
-      );
+      ));
 
       if (response.statusCode == 401) {
         throw UnauthorizedException('Session expired. Please log in again.');
@@ -184,10 +201,10 @@ class ApiService {
 
   /// Get all pins + board metadata from the user's selected board.
   Future<Map<String, dynamic>> getBoardPinsPayload() async {
-    final response = await http.get(
+    final response = await _send(http.get(
       Uri.parse('$baseUrl/api/board-pins?device_type=mobile'),
       headers: _headers,
-    );
+    ));
 
     if (response.statusCode == 401) {
       throw UnauthorizedException('Session expired. Please log in again.');
@@ -221,10 +238,10 @@ class ApiService {
 
   /// Get the user's Pinterest boards and selection state.
   Future<Map<String, dynamic>> getBoards() async {
-    final response = await http.get(
+    final response = await _send(http.get(
       Uri.parse('$baseUrl/api/boards'),
       headers: _headers,
-    );
+    ));
 
     if (response.statusCode == 401) {
       throw UnauthorizedException('Session expired. Please log in again.');
@@ -243,10 +260,10 @@ class ApiService {
 
   /// Fetch user Pro status and profile from the backend.
   Future<Map<String, dynamic>> getUserStatus() async {
-    final response = await http.get(
+    final response = await _send(http.get(
       Uri.parse('$baseUrl/api/user-status'),
       headers: _headers,
-    );
+    ));
 
     if (response.statusCode == 401) {
       throw UnauthorizedException('Session expired. Please log in again.');
@@ -265,7 +282,7 @@ class ApiService {
     required String purchaseToken,
     String? orderId,
   }) async {
-    final response = await http.post(
+    final response = await _send(http.post(
       Uri.parse('$baseUrl/api/verify-purchase'),
       headers: _headers,
       body: jsonEncode({
@@ -273,7 +290,7 @@ class ApiService {
         'purchase_token': purchaseToken,
         'order_id': orderId,
       }),
-    );
+    ));
 
     if (response.statusCode == 401) {
       throw UnauthorizedException('Session expired. Please log in again.');

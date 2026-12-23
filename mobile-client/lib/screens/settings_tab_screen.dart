@@ -33,6 +33,7 @@ class _SettingsTabScreenState extends State<SettingsTabScreen> {
   String _screenTarget = 'both';
   bool _hapticsEnabled = true;
   DateTime? _adFreeUntil;
+  bool _isGuest = false;
 
   @override
   void initState() {
@@ -55,6 +56,7 @@ class _SettingsTabScreenState extends State<SettingsTabScreen> {
       Settings.getScreenTarget(),
       Settings.getHapticsEnabled(),
       Settings.getAdFreeUntil(),
+      AuthService.isGuest(),
     ]);
     if (!mounted) return;
     setState(() {
@@ -63,13 +65,17 @@ class _SettingsTabScreenState extends State<SettingsTabScreen> {
       _screenTarget = results[2] as String;
       _hapticsEnabled = results[3] as bool;
       _adFreeUntil = results[4] as DateTime?;
+      _isGuest = results[5] as bool;
     });
   }
 
   Future<void> _setFrequency(int freq) async {
     HapticEngine.confirm();
     await Settings.setSyncFrequency(freq);
-    await WallpaperWorker.registerPeriodicSync(forceUpdate: true);
+    // Guests have no account, so there is no background sync to register.
+    if (!_isGuest && !(await AuthService.isGuest())) {
+      await WallpaperWorker.registerPeriodicSync(forceUpdate: true);
+    }
     if (!mounted) return;
     setState(() => _syncFrequency = freq);
     widget.onSettingsChanged?.call();
@@ -100,7 +106,9 @@ class _SettingsTabScreenState extends State<SettingsTabScreen> {
     );
     if (picked != null) {
       await Settings.setDailySyncTime(picked.hour, picked.minute);
-      await WallpaperWorker.registerPeriodicSync(forceUpdate: true);
+      if (!_isGuest && !(await AuthService.isGuest())) {
+        await WallpaperWorker.registerPeriodicSync(forceUpdate: true);
+      }
       if (!mounted) return;
       HapticEngine.confirm();
       setState(() => _dailySyncTime = picked);
@@ -518,7 +526,7 @@ class _SettingsTabScreenState extends State<SettingsTabScreen> {
                         color: PinterestTheme.error, size: 18),
                     const SizedBox(width: 8),
                     Text(
-                      'Sign Out of Pinterest',
+                      _isGuest ? 'Exit Starter Pack & Connect Pinterest' : 'Sign Out of Pinterest',
                       style: GoogleFonts.inter(
                         color: PinterestTheme.error,
                         fontSize: 13.5,

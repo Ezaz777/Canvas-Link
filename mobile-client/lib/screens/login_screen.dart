@@ -30,6 +30,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   static const _deepLinkChannel = EventChannel('com.wallpapersync.app/auth_deep_link');
   static const _methodChannel = MethodChannel('com.wallpapersync.app/auth_deep_link_method');
   StreamSubscription? _linkSubscription;
+  Timer? _authWatchdog;
 
   @override
   void initState() {
@@ -40,6 +41,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _authWatchdog?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _linkSubscription?.cancel();
     super.dispose();
@@ -57,6 +59,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   Future<void> _handleAppResumed() async {
     final foundToken = await _checkPendingToken();
     if (!foundToken && _isAwaitingAuthRedirect && mounted) {
+      _authWatchdog?.cancel();
       setState(() {
         _isLoading = false;
         _isAwaitingAuthRedirect = false;
@@ -132,6 +135,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
 
   Future<void> _submitToken(String token) async {
     if (!mounted) return;
+    _authWatchdog?.cancel();
     setState(() {
       _isLoading = true;
       _isAwaitingAuthRedirect = false;
@@ -212,6 +216,21 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
         return;
       }
 
+      // Safety net: never leave the button in a spinner forever if the app
+      // never pauses (for example when the browser opens in a split window).
+      _authWatchdog?.cancel();
+      _authWatchdog = Timer(const Duration(seconds: 90), () {
+        if (!mounted || !_isAwaitingAuthRedirect) return;
+        setState(() {
+          _isLoading = false;
+          _isAwaitingAuthRedirect = false;
+          _statusMessage = '';
+        });
+        _showToast(
+          'Pinterest login was not completed. You can also try the starter pack without an account.',
+        );
+      });
+
       if (mounted && _isAwaitingAuthRedirect) {
         setState(() {
           _statusMessage = 'Authorize in browser to connect...';
@@ -230,11 +249,40 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   }
 
   void _cancelAuth() {
+    _authWatchdog?.cancel();
     setState(() {
       _isLoading = false;
       _isAwaitingAuthRedirect = false;
       _statusMessage = '';
     });
+  }
+
+  /// Open the app with the bundled starter pack. No Pinterest account,
+  /// no network, and no login needed.
+  Future<void> _continueWithoutAccount() async {
+    try {
+      await HapticFeedback.lightImpact();
+    } catch (_) {}
+    setState(() {
+      _isLoading = true;
+      _isAwaitingAuthRedirect = false;
+      _statusMessage = 'Opening starter pack...';
+    });
+    try {
+      await AuthService.setGuestMode(true);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const MainShellScreen()),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _statusMessage = '';
+        });
+        _showToast('Could not open the starter pack. Please try again.');
+      }
+    }
   }
 
   void _showToast(String message) {
@@ -436,6 +484,41 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                           ),
                   ),
                 ),
+                const SizedBox(height: 12),
+
+                // Starter Pack: full app without any account (offline demo)
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : _continueWithoutAccount,
+                    style: PinterestTheme.secondaryButtonStyle(context: context, height: 48),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.auto_awesome_rounded, size: 18),
+                        SizedBox(width: 10),
+                        Text(
+                          'Continue Without Pinterest',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Explore 8 bundled wallpapers right away. Connect Pinterest later in Settings.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                    color: muteColor,
+                    fontSize: 11.5,
+                  ),
+                ),
+
                 if (_isLoading && _isAwaitingAuthRedirect) ...[
                   const SizedBox(height: 8),
                   TextButton(

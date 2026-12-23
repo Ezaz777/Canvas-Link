@@ -23,16 +23,21 @@ class AdService {
   /// Reactive notifier so all ad windows collapse immediately when Ad-Free Pass is active.
   final ValueNotifier<bool> adFreeNotifier = ValueNotifier<bool>(false);
 
-  // Standard Google AdMob test IDs for Android.
-  // Replace these with your production AdMob Unit IDs before release:
-  // https://apps.admob.com/
+  // Standard Google AdMob test IDs for Android (safe default: shows test ads only).
+  // For real ads, create AdMob unit IDs at https://apps.admob.com/ and pass them at build time:
+  //   --dart-define=ADMOB_BANNER_ID=... --dart-define=ADMOB_INTERSTITIAL_ID=... --dart-define=ADMOB_REWARDED_ID=...
+  // Also replace the AdMob App ID in android/app/src/main/AndroidManifest.xml with your own.
   static const String testBannerId = 'ca-app-pub-3940256099942544/6300978111';
   static const String testInterstitialId = 'ca-app-pub-3940256099942544/1033173712';
   static const String testRewardedId = 'ca-app-pub-3940256099942544/5224354917';
 
-  static String get bannerAdUnitId => testBannerId;
-  static String get interstitialAdUnitId => testInterstitialId;
-  static String get rewardedAdUnitId => testRewardedId;
+  static const String _envBannerId = String.fromEnvironment('ADMOB_BANNER_ID');
+  static const String _envInterstitialId = String.fromEnvironment('ADMOB_INTERSTITIAL_ID');
+  static const String _envRewardedId = String.fromEnvironment('ADMOB_REWARDED_ID');
+
+  static String get bannerAdUnitId => _envBannerId.isNotEmpty ? _envBannerId : testBannerId;
+  static String get interstitialAdUnitId => _envInterstitialId.isNotEmpty ? _envInterstitialId : testInterstitialId;
+  static String get rewardedAdUnitId => _envRewardedId.isNotEmpty ? _envRewardedId : testRewardedId;
 
   /// Initialize AdMob SDK, check Ad-Free pass status, and preload initial ads.
   Future<void> initialize() async {

@@ -48,3 +48,6 @@ signing/
 *.keystore
 *.aab
 key.properties
+
+mobile-client/.flutter-plugins-dependencies
+mobile-client/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java

@@ -12,6 +12,18 @@ import { encrypt } from '../utils/crypto';
 import { createToken } from '../middleware/auth';
 import { Env } from '../index';
 
+// OAuth states are stored in D1 and are valid for 15 minutes.
+const STATE_TTL_MINUTES = 15;
+
+async function ensureStateTable(env: Env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS oauth_states (
+      state TEXT PRIMARY KEY,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `).run();
+}
+
 export function registerAuthRoutes(router: any) {
   /**
    * GET /auth/pinterest
@@ -19,9 +31,25 @@ export function registerAuthRoutes(router: any) {
    */
   router.get('/auth/pinterest', async (request: IRequest, env: Env) => {
     const url = new URL(request.url);
-    const client = url.searchParams.get('client') || 'mobile';
+    // Only allow the known client types; default to mobile.
+    const client = url.searchParams.get('client') === 'pc' ? 'pc' : 'mobile';
     // Prefix state with client type (e.g. mobile_... or pc_...)
     const state = `${client}_${crypto.randomUUID()}`;
+
+    try {
+      await ensureStateTable(env);
+      // Drop expired states so the table stays small.
+      await env.DB.prepare(
+        `DELETE FROM oauth_states WHERE created_at < datetime('now', '-${STATE_TTL_MINUTES} minutes')`
+      ).run();
+      await env.DB.prepare('INSERT INTO oauth_states (state) VALUES (?)').bind(state).run();
+    } catch (err) {
+      console.error('Failed to store OAuth state:', err);
+      return new Response(
+        renderCallbackPage(false, 'Could not start Pinterest login. Please try again.', false),
+        { status: 500, headers: { 'Content-Type': 'text/html' } }
+      );
+    }
 
     const authUrl = buildAuthorizationUrl(
       env.PINTEREST_APP_ID,
@@ -53,6 +81,26 @@ export function registerAuthRoutes(router: any) {
     if (!code) {
       return new Response(
         renderCallbackPage(false, 'Missing authorization code.', false),
+        { status: 400, headers: { 'Content-Type': 'text/html' } }
+      );
+    }
+
+    // Reject callbacks that do not come from a login we started.
+    // The state must exist, be less than 15 minutes old, and can be used only once.
+    let stateIsValid = false;
+    try {
+      await ensureStateTable(env);
+      const deleted = await env.DB.prepare(
+        `DELETE FROM oauth_states WHERE state = ? AND created_at >= datetime('now', '-${STATE_TTL_MINUTES} minutes')`
+      ).bind(state).run();
+      stateIsValid = (deleted?.meta?.changes ?? 0) === 1;
+    } catch (err) {
+      console.error('Failed to verify OAuth state:', err);
+    }
+
+    if (!state || !stateIsValid) {
+      return new Response(
+        renderCallbackPage(false, 'This login link is invalid or expired. Go back to the app and tap Connect with Pinterest again.', false),
         { status: 400, headers: { 'Content-Type': 'text/html' } }
       );
     }

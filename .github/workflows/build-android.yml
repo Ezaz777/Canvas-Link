@@ -41,6 +41,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
         run: |
           mkdir -p /tmp/backup
           cp android/app/src/main/AndroidManifest.xml /tmp/backup/AndroidManifest.xml
@@ -187,6 +188,13 @@ jobs:
           mkdir -p android/app/src/main/kotlin/com/wallpapersync/app
           cp /tmp/backup/MainActivity.kt android/app/src/main/kotlin/com/wallpapersync/app/MainActivity.kt
 
+          # Optional: use the real AdMob App ID when the repo variable ADMOB_APP_ID is set.
+          # When it is not set, the manifest keeps Google's test App ID (safe, test ads only).
+          if [ -n "$ADMOB_APP_ID" ]; then
+            sed -i "s/ca-app-pub-3940256099942544~3347511713/${ADMOB_APP_ID}/" android/app/src/main/AndroidManifest.xml
+            echo "AdMob App ID set from repository variable ADMOB_APP_ID"
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -194,10 +202,20 @@ jobs:
         run: dart run flutter_launcher_icons
 
       - name: Build Release App Bundle (AAB) & APK
+        env:
+          ADMOB_BANNER_ID: ${{ vars.ADMOB_BANNER_ID }}
+          ADMOB_INTERSTITIAL_ID: ${{ vars.ADMOB_INTERSTITIAL_ID }}
+          ADMOB_REWARDED_ID: ${{ vars.ADMOB_REWARDED_ID }}
         run: |
-          flutter build appbundle --release
+          # Optional: pass real AdMob unit IDs when repo variables are set.
+          # When they are not set, AdService falls back to Google's test ad unit IDs.
+          DEFINES=""
+          if [ -n "$ADMOB_BANNER_ID" ]; then DEFINES="$DEFINES --dart-define=ADMOB_BANNER_ID=$ADMOB_BANNER_ID"; fi
+          if [ -n "$ADMOB_INTERSTITIAL_ID" ]; then DEFINES="$DEFINES --dart-define=ADMOB_INTERSTITIAL_ID=$ADMOB_INTERSTITIAL_ID"; fi
+          if [ -n "$ADMOB_REWARDED_ID" ]; then DEFINES="$DEFINES --dart-define=ADMOB_REWARDED_ID=$ADMOB_REWARDED_ID"; fi
+          flutter build appbundle --release $DEFINES
           cp build/app/outputs/bundle/release/app-release.aab build/app/outputs/bundle/release/PinterestAutoWallpaper.aab
-          flutter build apk --release
+          flutter build apk --release $DEFINES
           cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/PinterestAutoWallpaper.apk
 
       - name: Upload AAB (Google Play Store)

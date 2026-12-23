@@ -63,6 +63,17 @@ The high-performance edge API built on **Cloudflare Workers**.
 3. Execute locally: `python main.py`
 4. Build Executable: Run `build.bat` to create a standalone `.exe`.
 
+## 📱 Google Play release checklist
+
+- **Starter Pack (no account needed)**: On the login screen tap **Continue Without Pinterest**. The app opens with 8 built-in wallpapers and works fully offline. Reviewers can use every feature this way.
+- **App access in Play Console**: In *App content → App access*, choose "All functionality is available without special access" and add the instruction: "Tap Continue Without Pinterest on the login screen. The app works with the built-in Starter Pack, no account needed."
+- **Version code**: Every upload needs a higher `version` build number in `mobile-client/pubspec.yaml` (for example `1.0.2+11`, then `+12`).
+- **Signing**: Add GitHub secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Without them the workflow builds debug-signed files, which Play Console rejects.
+- **Ads (optional)**: By default the app uses Google's test ad IDs, so it shows test ads and earns nothing. It is safe and allowed. For real ads, add GitHub repository variables `ADMOB_APP_ID`, `ADMOB_BANNER_ID`, `ADMOB_INTERSTITIAL_ID`, `ADMOB_REWARDED_ID` from your AdMob account. For local builds, pass the unit IDs with `--dart-define` and replace the App ID in `android/app/src/main/AndroidManifest.xml`.
+- **Privacy**: Play Console needs a privacy policy URL and a Data safety form (the app uses the network, AdMob ads, and stores the Pinterest login token on the device).
+- **Pinterest login security**: OAuth states are stored in the D1 table `oauth_states` and checked once on `/auth/callback` (15-minute limit). The backend creates this table on first login, so no manual migration is needed.
+
+
 ## 📄 License & Access
 Copyright © 2026 Pinterest Auto Wallpaper. All rights reserved.
 This software and associated documentation files are proprietary and confidential. Unauthorized copying, modification, distribution, or commercial use without prior written consent is strictly prohibited. For licensing inquiries and access options, contact the maintainers.

@@ -85,9 +85,31 @@ class WallpaperService {
     return true;
   }
 
+  /// Applies a wallpaper that is bundled inside the app (starter pack).
+  /// Works fully offline, with no account and no network.
+  static Future<bool> setWallpaperFromAsset(String assetPath,
+      {String? target}) async {
+    final data = await rootBundle.load(assetPath);
+    final tempDir = await getTemporaryDirectory();
+    final filePath =
+        '${tempDir.path}/wallpaper_asset_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    await File(filePath).writeAsBytes(bytes, flush: true);
+
+    final resolvedTarget = await _resolveTarget(target: target);
+    final bool result = await _applyToDevice(filePath, resolvedTarget);
+    if (!result) {
+      throw ApiException('Failed to set wallpaper on device.', 500);
+    }
+    return true;
+  }
+
   /// Instantly downloads and applies a specific image as the wallpaper.
-  /// Bypasses the daily backend sync logic.
+  /// Bypasses the daily backend sync logic. Asset paths are applied offline.
   static Future<bool> setWallpaperFromUrl(String url, {String? target}) async {
+    if (url.startsWith('assets/')) {
+      return setWallpaperFromAsset(url, target: target);
+    }
     print('WallpaperSync: Setting manual wallpaper...');
     final imagePath = await _downloadImage(url);
     if (imagePath == null) {
@@ -179,9 +201,13 @@ class WallpaperService {
       'Accept': 'image/webp,image/apng,image/*,*/*;q=0.8',
     };
 
-    for (final candidate in candidateUrls) {
+    // Try at most two variants, each with a hard timeout, so a slow CDN can
+    // never keep the "Applying..." spinner running for minutes.
+    for (final candidate in candidateUrls.take(2)) {
       try {
-        final response = await http.get(Uri.parse(candidate), headers: headers);
+        final response = await http
+            .get(Uri.parse(candidate), headers: headers)
+            .timeout(const Duration(seconds: 20));
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
           final tempDir = await getTemporaryDirectory();
           

@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../utils/haptics.dart';
 import '../utils/pinterest_theme.dart';
 import '../utils/settings.dart';
+import 'app_image.dart';
 import 'premium_motion.dart';
 
 /// Shared full-screen Hero preview modal with blurred backdrop and target picker.
@@ -183,31 +184,13 @@ class _WallpaperPreviewModalBodyState extends State<_WallpaperPreviewModalBody> 
                       borderRadius: BorderRadius.circular(28),
                       child: Hero(
                         tag: widget.heroTag,
-                        child: widget.imageUrl == null
-                            ? const Center(
-                                child: Icon(Icons.broken_image_rounded, color: Colors.white54, size: 48),
-                              )
-                            : Image.network(
-                                widget.imageUrl!,
-                                headers: const {
-                                  'User-Agent':
-                                      'Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36'
-                                },
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) {
-                                  if (widget.fallbackUrl != null &&
-                                      widget.fallbackUrl != widget.imageUrl) {
-                                    return Image.network(
-                                      widget.fallbackUrl!,
-                                      fit: BoxFit.contain,
-                                    );
-                                  }
-                                  return const Center(
-                                    child: Icon(Icons.broken_image_rounded,
-                                        color: Colors.white54, size: 48),
-                                  );
-                                },
-                              ),
+                        child: AppImage(
+                          url: widget.imageUrl,
+                          fallbackUrl: widget.fallbackUrl,
+                          fit: BoxFit.contain,
+                          showShimmer: false,
+                          cacheWidth: 1080,
+                        ),
                       ),
                     ),
                   ),

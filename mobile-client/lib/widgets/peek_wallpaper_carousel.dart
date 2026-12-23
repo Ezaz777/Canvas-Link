@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../utils/haptics.dart';
 import '../utils/pinterest_theme.dart';
 import '../utils/settings.dart';
+import 'app_image.dart';
 import 'premium_motion.dart';
 
 /// Backdrops-inspired horizontal "peek" carousel where the active card sits centered
@@ -247,31 +248,11 @@ class PeekWallpaperCarousel extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 if (imageUrl != null)
-                  Image.network(
-                    imageUrl,
-                    headers: const {
-                      'User-Agent':
-                          'Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36'
-                    },
+                  AppImage(
+                    url: imageUrl,
+                    fallbackUrl: fallbackUrl,
                     fit: BoxFit.cover,
-                    loadingBuilder: (ctx, child, progress) {
-                      if (progress == null) return child;
-                      return const ShimmerBox(borderRadius: 0);
-                    },
-                    errorBuilder: (ctx, err, stack) {
-                      if (fallbackUrl != null && fallbackUrl != imageUrl) {
-                        return Image.network(
-                          fallbackUrl,
-                          headers: const {
-                            'User-Agent':
-                                'Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36'
-                          },
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _brokenImagePlaceholder(),
-                        );
-                      }
-                      return _brokenImagePlaceholder();
-                    },
+                    cacheWidth: 900,
                   )
                 else
                   _brokenImagePlaceholder(),
